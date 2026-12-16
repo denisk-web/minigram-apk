@@ -108,7 +108,7 @@ jobs:
                   settings.setDomStorageEnabled(true);
                   webView.setWebViewClient(new WebViewClient());
                   setContentView(webView);
-                  // ВСТАВЬТЕ СЮДА ВАШУ ССЫЛКУ ОТ LOCALHOST.RUN
+                  // 82558d91d6d7b5.app.lhr.life
                   webView.loadUrl("https://lhr.life");
               }
           }
