@@ -43,3 +43,33 @@ def handle_message(data):
 if __name__ == '__main__':
     init_db()
     socketio.run(app, host='0.0.0.0', port=5000)
+from kivy.app import App
+from kivy.uix.widget import Widget
+from kivy.clock import Clock
+from jnius import autoclass
+from android.runnable import run_on_ui_thread
+
+WebView = autoclass('android.webkit.WebView')
+WebViewClient = autoclass('android.webkit.WebViewClient')
+activity = autoclass('org.kivy.android.PythonActivity').mActivity
+
+class WebViewApp(App):
+    def build(self):
+        Clock.schedule_once(self.create_webview, 0)
+        return Widget()
+
+    @run_on_ui_thread
+    def create_webview(self, *args):
+        webview = WebView(activity)
+        settings = webview.getSettings()
+        settings.setJavaScriptEnabled(True)
+        settings.setDomStorageEnabled(True) # Важно для сохранения имени в localStorage
+        webview.setWebViewClient(WebViewClient())
+        activity.setContentView(webview)
+        
+        # https://calgv-31-22-93-6.run.pinggy-free.link
+        webview.loadUrl('http://127.0.0.1:5000')
+
+if __name__ == '__main__':
+    WebViewApp().run()
+
