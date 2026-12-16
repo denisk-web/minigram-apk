@@ -107,7 +107,7 @@ class ChatScreen extends StatefulWidget {
 
 class _ChatScreenState extends State<ChatScreen> {
   final _controller = TextEditingController();
-  final List> _messages = [];
+    final List> _messages = [];
 
   // Укажите здесь адрес вашего сервера (для эмулятора Android: ws://10.0.2.2:8080)
   late final WebSocketChannel _channel;
