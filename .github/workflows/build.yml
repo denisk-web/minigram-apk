@@ -1,3 +1,4 @@
+
 name: Build APK
 on: [push]
 
@@ -68,7 +69,7 @@ jobs:
           }
           EOF
 
-          cat << 'EOF' > app/src/main/<manifest xmlns:android="http://android.com">
+          cat << 'EOF' > app/src/main/AndroidManifest.xml
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://android.com">
               <uses-permission android:name="android.permission.INTERNET" />
