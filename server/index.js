@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const http = require('http');
 const WebSocket = require('ws');
 
 const PORT = process.env.PORT || 8080;
@@ -22,6 +23,7 @@ let store = {
     general: [],
     random: [],
   },
+  users: {},
 };
 
 if (fs.existsSync(STORE_FILE)) {
@@ -35,6 +37,10 @@ if (fs.existsSync(STORE_FILE)) {
           parsed.messagesByRoom && typeof parsed.messagesByRoom === 'object'
             ? parsed.messagesByRoom
             : store.messagesByRoom,
+        users:
+          parsed.users && typeof parsed.users === 'object'
+            ? parsed.users
+            : {},
       };
     }
   } catch (_) {}
@@ -45,6 +51,116 @@ function saveStore() {
     fs.writeFileSync(STORE_FILE, JSON.stringify(store, null, 2), 'utf8');
   } catch (_) {}
 }
+
+function normalizePhone(rawPhone) {
+  return String(rawPhone || '').replace(/[^\d+]/g, '');
+}
+
+const otpCodes = new Map();
+
+function readJsonBody(req) {
+  return new Promise((resolve, reject) => {
+    let body = '';
+    req.on('data', (chunk) => {
+      body += chunk.toString();
+      if (body.length > 100000) reject(new Error('Too large'));
+    });
+    req.on('end', () => {
+      try {
+        resolve(body ? JSON.parse(body) : {});
+      } catch (e) {
+        reject(e);
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+function sendJson(res, statusCode, data) {
+  res.writeHead(statusCode, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
+  });
+  res.end(JSON.stringify(data));
+}
+
+const server = http.createServer(async (req, res) => {
+  if (req.method === 'OPTIONS') {
+    return sendJson(res, 200, { ok: true });
+  }
+
+  if (req.method === 'POST' && req.url === '/auth/request-code') {
+    try {
+      const body = await readJsonBody(req);
+      const phone = normalizePhone(body.phone);
+      const nickname = typeof body.nickname === 'string' ? body.nickname.trim() : '';
+
+      if (phone.length < 7) {
+        return sendJson(res, 400, { ok: false, error: 'Введите корректный номер телефона' });
+      }
+
+      const code = String(Math.floor(100000 + Math.random() * 900000));
+      otpCodes.set(phone, {
+        code,
+        nickname,
+        expiresAt: Date.now() + 5 * 60 * 1000,
+      });
+
+      console.log(`[SMS OTP] Телефон: ${phone} | Код: ${code}`);
+      return sendJson(res, 200, {
+        ok: true,
+        phone,
+        expiresInSec: 300,
+        devCode: code,
+      });
+    } catch (_) {
+      return sendJson(res, 400, { ok: false, error: 'Ошибка запроса кода' });
+    }
+  }
+
+  if (req.method === 'POST' && req.url === '/auth/verify-code') {
+    try {
+      const body = await readJsonBody(req);
+      const phone = normalizePhone(body.phone);
+      const code = String(body.code || '').trim();
+      const requestedNick = typeof body.nickname === 'string' ? body.nickname.trim() : '';
+
+      const entry = otpCodes.get(phone);
+      if (!entry || Date.now() > entry.expiresAt) {
+        return sendJson(res, 400, { ok: false, error: 'Код истёк или не запрашивался' });
+      }
+      if (entry.code !== code) {
+        return sendJson(res, 400, { ok: false, error: 'Неверный код подтверждения' });
+      }
+
+      otpCodes.delete(phone);
+
+      const existingUser = store.users[phone] || {};
+      const finalNickname =
+        requestedNick || entry.nickname || existingUser.nickname || `User_${phone.slice(-4)}`;
+
+      store.users[phone] = {
+        phone,
+        nickname: finalNickname,
+        verifiedAt: new Date().toISOString(),
+      };
+      saveStore();
+
+      return sendJson(res, 200, {
+        ok: true,
+        phone,
+        nickname: finalNickname,
+      });
+    } catch (_) {
+      return sendJson(res, 400, { ok: false, error: 'Ошибка проверки кода' });
+    }
+  }
+
+  res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+  res.end('Telegram WebSocket Server');
+});
 
 function getRoomMessages(roomId) {
   if (!Array.isArray(store.messagesByRoom[roomId])) {
@@ -75,7 +191,7 @@ function broadcastAll(payloadObj) {
   });
 }
 
-const wss = new WebSocket.Server({ port: PORT });
+const wss = new WebSocket.Server({ server });
 
 wss.on('connection', (ws) => {
   ws.room = null;
@@ -114,9 +230,10 @@ wss.on('connection', (ws) => {
       if (!store.rooms.some((r) => r.id === roomId)) {
         store.rooms.push({
           id: roomId,
-          name: typeof payload.roomName === 'string' && payload.roomName.trim()
-            ? payload.roomName.trim()
-            : roomId,
+          name:
+            typeof payload.roomName === 'string' && payload.roomName.trim()
+              ? payload.roomName.trim()
+              : roomId,
         });
         saveStore();
       }
@@ -134,9 +251,10 @@ wss.on('connection', (ws) => {
 
     if (payload.type === 'create_room' && typeof payload.room === 'string') {
       const roomId = payload.room.trim();
-      const name = typeof payload.name === 'string' && payload.name.trim()
-        ? payload.name.trim()
-        : roomId;
+      const name =
+        typeof payload.name === 'string' && payload.name.trim()
+          ? payload.name.trim()
+          : roomId;
       if (!roomId) return;
 
       if (!store.rooms.some((r) => r.id === roomId)) {
@@ -274,7 +392,6 @@ wss.on('connection', (ws) => {
   });
 });
 
-// Проверка живых соединений каждые 25 секунд
 const interval = setInterval(() => {
   wss.clients.forEach((ws) => {
     if (ws.isAlive === false) {
@@ -287,4 +404,6 @@ const interval = setInterval(() => {
 
 wss.on('close', () => clearInterval(interval));
 
-console.log(`WebSocket сервер запущен на порту ${PORT}`);
+server.listen(PORT, () => {
+  console.log(`HTTP + WebSocket сервер запущен на порту ${PORT}`);
+});
