@@ -112,16 +112,25 @@ class ChatListScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final chats = [
       {
+        'room': 'favorites',
         'name': 'Избранное',
         'last': 'Заметки и ссылки',
         'time': '14:20',
         'color': Colors.blue,
       },
       {
+        'room': 'general',
         'name': 'Общий чат',
-        'last': 'Нажмите, чтобы открыть диалог',
+        'last': 'Комната для всех участников',
         'time': '14:15',
         'color': Colors.teal,
+      },
+      {
+        'room': 'random',
+        'name': 'Флудилка',
+        'last': 'Отдельная комната №3',
+        'time': '14:05',
+        'color': Colors.deepOrange,
       },
     ];
 
@@ -209,6 +218,7 @@ class ChatListScreen extends StatelessWidget {
               context,
               MaterialPageRoute(
                 builder: (_) => ChatScreen(
+                  roomId: chat['room'] as String,
                   chatTitle: chat['name'] as String,
                   nickname: nickname,
                 ),
@@ -227,10 +237,13 @@ class ChatListScreen extends StatelessWidget {
 }
 
 class ChatScreen extends StatefulWidget {
+  final String roomId;
   final String chatTitle;
   final String nickname;
+
   const ChatScreen({
     super.key,
+    required this.roomId,
     required this.chatTitle,
     required this.nickname,
   });
@@ -250,12 +263,24 @@ class _ChatScreenState extends State<ChatScreen> {
   void initState() {
     super.initState();
     _channel = WebSocketChannel.connect(Uri.parse('ws://10.0.2.2:8080'));
+
+    _channel.sink.add(
+      jsonEncode({
+        'type': 'join',
+        'room': widget.roomId,
+      }),
+    );
+
     _channel.stream.listen(
       (data) {
         final decoded = jsonDecode(data as String);
-        setState(() {
-          _messages.add(decoded);
-        });
+        if (decoded is Map &&
+            decoded['type'] == 'message' &&
+            decoded['room'] == widget.roomId) {
+          setState(() {
+            _messages.add(decoded);
+          });
+        }
       },
       onError: (_) {},
     );
@@ -270,6 +295,8 @@ class _ChatScreenState extends State<ChatScreen> {
         '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
 
     final msg = {
+      'type': 'message',
+      'room': widget.roomId,
       'sender': widget.nickname,
       'text': text,
       'time': timeStr,
@@ -307,7 +334,7 @@ class _ChatScreenState extends State<ChatScreen> {
               children: [
                 Text(widget.chatTitle, style: const TextStyle(fontSize: 16)),
                 Text(
-                  'Вы: ${widget.nickname}',
+                  '${widget.nickname} • #${widget.roomId}',
                   style: const TextStyle(fontSize: 12, color: Colors.white70),
                 ),
               ],
