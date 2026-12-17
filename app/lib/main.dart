@@ -118,7 +118,7 @@ class PhoneAuthScreen extends StatefulWidget {
 }
 
 class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
-  static const _httpBaseUrl = 'http://10.0.2.2:8080';
+  static const _httpBaseUrl = '68996633de0030.app.lhr.life';
 
   final _codePrefixController = TextEditingController(text: '+7');
   final _phoneController = TextEditingController();
@@ -506,7 +506,7 @@ class ChatListScreen extends StatefulWidget {
 }
 
 class _ChatListScreenState extends State<ChatListScreen> {
-  static const _serverUrl = 'ws://10.0.2.2:8080';
+  static const _serverUrl = '68996633de0030.app.lhr.life';
 
   final _chats = [
     {
@@ -1171,7 +1171,7 @@ class ChatScreen extends StatefulWidget {
 }
 
 class _ChatScreenState extends State<ChatScreen> {
-  static const _serverUrl = 'ws://10.0.2.2:8080';
+  static const _serverUrl = '68996633de0030.app.lhr.life';
   static const _quickEmojis = ['👍', '❤️', '😂', '🔥', '😮', '👏'];
   static final _drafts = {};
 
