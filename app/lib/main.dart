@@ -94,7 +94,7 @@ class _TgCloneAppState extends State<TgCloneApp> {
         ),
         scaffoldBackgroundColor: const Color(0xFF17212B),
       ),
-      home: NicknameScreen(
+      home: PhoneAuthScreen(
         settings: _settings,
         onSettingsChanged: _updateSettings,
       ),
@@ -102,42 +102,149 @@ class _TgCloneAppState extends State<TgCloneApp> {
   }
 }
 
-class NicknameScreen extends StatefulWidget {
+class PhoneAuthScreen extends StatefulWidget {
   final AppSettings settings;
   final void Function(void Function(AppSettings s)) onSettingsChanged;
 
-  const NicknameScreen({
+  const PhoneAuthScreen({
     super.key,
     required this.settings,
     required this.onSettingsChanged,
   });
 
   @override
-  State<NicknameScreen> createState() => _NicknameScreenState();
+  State<PhoneAuthScreen> createState() => _PhoneAuthScreenState();
 }
 
-class _NicknameScreenState extends State<NicknameScreen> {
-  final _nameController = TextEditingController();
+class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
+  static const _httpBaseUrl = 'http://10.0.2.2:8080';
 
-  void _continueToChats() {
-    final raw = _nameController.text.trim();
-    final nickname = raw.isEmpty ? 'Гость' : raw;
+  final _codePrefixController = TextEditingController(text: '+7');
+  final _phoneController = TextEditingController();
+  final _nicknameController = TextEditingController();
+  final _smsCodeController = TextEditingController();
 
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(
-        builder: (_) => ChatListScreen(
-          nickname: nickname,
-          settings: widget.settings,
-          onSettingsChanged: widget.onSettingsChanged,
-        ),
-      ),
-    );
+  bool _codeSent = false;
+  bool _loading = false;
+  String? _errorText;
+  String? _devOtpHint;
+  String _fullPhone = '';
+
+  Future _postJson(String path, Map payload) async {
+    final client = HttpClient();
+    try {
+      final uri = Uri.parse('$_httpBaseUrl$path');
+      final req = await client.postUrl(uri);
+      req.headers.set('Content-Type', 'application/json; charset=utf-8');
+      req.write(jsonEncode(payload));
+      final resp = await req.close();
+      final bodyStr = await resp.transform(utf8.decoder).join();
+      final decoded = jsonDecode(bodyStr);
+      if (decoded is Map) return decoded;
+      return {'ok': false, 'error': 'Некорректный ответ сервера'};
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  Future<void> _requestSmsCode() async {
+    final prefix = _codePrefixController.text.trim();
+    final digits = _phoneController.text.trim();
+    final combined = '$prefix $digits'.trim();
+    final nick = _nicknameController.text.trim();
+
+    if (digits.replaceAll(RegExp(r'\D'), '').length < 6) {
+      setState(() => _errorText = 'Введите номер телефона');
+      return;
+    }
+
+    setState(() {
+      _loading = true;
+      _errorText = null;
+    });
+
+    try {
+      final res = await _postJson('/auth/request-code', {
+        'phone': combined,
+        'nickname': nick,
+      });
+      if (!mounted) return;
+      if (res['ok'] == true) {
+        setState(() {
+          _loading = false;
+          _codeSent = true;
+          _fullPhone = (res['phone'] ?? combined).toString();
+          _devOtpHint = res['devCode']?.toString();
+        });
+      } else {
+        setState(() {
+          _loading = false;
+          _errorText = (res['error'] ?? 'Не удалось отправить код').toString();
+        });
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _errorText = 'Нет связи с сервером. Проверьте адрес и сеть.';
+      });
+    }
+  }
+
+  Future<void> _verifySmsCode() async {
+    final code = _smsCodeController.text.trim();
+    if (code.length < 4) {
+      setState(() => _errorText = 'Введите код из SMS');
+      return;
+    }
+
+    setState(() {
+      _loading = true;
+      _errorText = null;
+    });
+
+    try {
+      final res = await _postJson('/auth/verify-code', {
+        'phone': _fullPhone,
+        'code': code,
+        'nickname': _nicknameController.text.trim(),
+      });
+      if (!mounted) return;
+      if (res['ok'] == true) {
+        final verifiedNick = (res['nickname'] ?? 'Гость').toString();
+        final verifiedPhone = (res['phone'] ?? _fullPhone).toString();
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (_) => ChatListScreen(
+              nickname: verifiedNick,
+              phone: verifiedPhone,
+              settings: widget.settings,
+              onSettingsChanged: widget.onSettingsChanged,
+            ),
+          ),
+        );
+      } else {
+        setState(() {
+          _loading = false;
+          _errorText = (res['error'] ?? 'Неверный код').toString();
+        });
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _errorText = 'Ошибка проверки кода. Повторите попытку.';
+      });
+    }
   }
 
   @override
   void dispose() {
-    _nameController.dispose();
+    _codePrefixController.dispose();
+    _phoneController.dispose();
+    _nicknameController.dispose();
+    _smsCodeController.dispose();
     super.dispose();
   }
 
@@ -146,24 +253,24 @@ class _NicknameScreenState extends State<NicknameScreen> {
     final isDark = widget.settings.darkTheme;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Telegram', style: TextStyle(fontWeight: FontWeight.w600)),
+        title: const Text('Telegram', style: TextStyle(fontWeight: FontWeight.w700)),
       ),
       body: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(22),
           child: Container(
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF212D3B) : const Color(0xFFF6F9FC),
-              borderRadius: BorderRadius.circular(24),
+              borderRadius: BorderRadius.circular(26),
               border: Border.all(
                 color: isDark ? Colors.white10 : Colors.black12,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.06),
-                  blurRadius: 20,
-                  offset: const Offset(0, 8),
+                  color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.07),
+                  blurRadius: 24,
+                  offset: const Offset(0, 10),
                 ),
               ],
             ),
@@ -173,8 +280,8 @@ class _NicknameScreenState extends State<NicknameScreen> {
               children: [
                 Center(
                   child: Container(
-                    width: 84,
-                    height: 84,
+                    width: 82,
+                    height: 82,
                     decoration: const BoxDecoration(
                       shape: BoxShape.circle,
                       gradient: LinearGradient(
@@ -183,40 +290,150 @@ class _NicknameScreenState extends State<NicknameScreen> {
                         colors: [Color(0xFF64B5F6), Color(0xFF3E6586)],
                       ),
                     ),
-                    child: const Icon(Icons.send_rounded, color: Colors.white, size: 40),
+                    child: Icon(
+                      _codeSent ? Icons.sms_rounded : Icons.phone_android_rounded,
+                      color: Colors.white,
+                      size: 38,
+                    ),
                   ),
                 ),
-                const SizedBox(height: 20),
-                const Text(
-                  'Ваш никнейм',
+                const SizedBox(height: 18),
+                Text(
+                  _codeSent ? 'Код из SMS' : 'Ваш телефон',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Введите имя, под которым вас увидят в комнатах',
+                  _codeSent
+                      ? 'Мы отправили код подтверждения на $_fullPhone'
+                      : 'Введите номер телефона и имя для входа в мессенджер',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: 14,
+                    fontSize: 13.5,
                     color: isDark ? Colors.white70 : Colors.black54,
                   ),
                 ),
-                const SizedBox(height: 22),
-                TextField(
-                  controller: _nameController,
-                  textInputAction: TextInputAction.done,
-                  decoration: InputDecoration(
-                    labelText: 'Никнейм',
-                    hintText: 'Например, Алексей',
-                    prefixIcon: const Icon(Icons.person_outline_rounded),
-                    filled: true,
-                    fillColor: isDark ? const Color(0xFF17212B) : Colors.white,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
+                const SizedBox(height: 20),
+                if (!_codeSent) ...[
+                  Row(
+                    children: [
+                      SizedBox(
+                        width: 82,
+                        child: TextField(
+                          controller: _codePrefixController,
+                          keyboardType: TextInputType.phone,
+                          textAlign: TextAlign.center,
+                          decoration: InputDecoration(
+                            labelText: 'Код',
+                            filled: true,
+                            fillColor: isDark ? const Color(0xFF17212B) : Colors.white,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextField(
+                          controller: _phoneController,
+                          keyboardType: TextInputType.phone,
+                          decoration: InputDecoration(
+                            labelText: 'Номер телефона',
+                            hintText: '900 123-45-67',
+                            prefixIcon: const Icon(Icons.phone_outlined),
+                            filled: true,
+                            fillColor: isDark ? const Color(0xFF17212B) : Colors.white,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _nicknameController,
+                    textInputAction: TextInputAction.done,
+                    decoration: InputDecoration(
+                      labelText: 'Ваш никнейм',
+                      hintText: 'Например, Алексей',
+                      prefixIcon: const Icon(Icons.person_outline_rounded),
+                      filled: true,
+                      fillColor: isDark ? const Color(0xFF17212B) : Colors.white,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    onSubmitted: (_) => _requestSmsCode(),
+                  ),
+                ] else ...[
+                  TextField(
+                    controller: _smsCodeController,
+                    keyboardType: TextInputType.number,
+                    textAlign: TextAlign.center,
+                    maxLength: 6,
+                    style: const TextStyle(
+                      fontSize: 22,
+                      letterSpacing: 8,
+                      fontWeight: FontWeight.w700,
+                    ),
+                    decoration: InputDecoration(
+                      hintText: '000000',
+                      counterText: '',
+                      filled: true,
+                      fillColor: isDark ? const Color(0xFF17212B) : Colors.white,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    onSubmitted: (_) => _verifySmsCode(),
+                  ),
+                  if (_devOtpHint != null && _devOtpHint!.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () {
+                        setState(() {
+                          _smsCodeController.text = _devOtpHint!;
+                        });
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF54A9EB).withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          'Тестовый SMS-код: $_devOtpHint (нажмите, чтобы подставить)',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF54A9EB),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+                if (_errorText != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    _errorText!,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Colors.redAccent,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
-                  onSubmitted: (_) => _continueToChats(),
-                ),
+                ],
                 const SizedBox(height: 18),
                 FilledButton(
                   style: FilledButton.styleFrom(
@@ -227,12 +444,39 @@ class _NicknameScreenState extends State<NicknameScreen> {
                       borderRadius: BorderRadius.circular(14),
                     ),
                   ),
-                  onPressed: _continueToChats,
-                  child: const Text(
-                    'Начать общение',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-                  ),
+                  onPressed: _loading
+                      ? null
+                      : (_codeSent ? _verifySmsCode : _requestSmsCode),
+                  child: _loading
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            color: Colors.white,
+                          ),
+                        )
+                      : Text(
+                          _codeSent ? 'Подтвердить код' : 'Получить SMS-код',
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                 ),
+                if (_codeSent) ...[
+                  const SizedBox(height: 8),
+                  TextButton(
+                    onPressed: _loading
+                        ? null
+                        : () => setState(() {
+                              _codeSent = false;
+                              _smsCodeController.clear();
+                              _errorText = null;
+                            }),
+                    child: const Text('Изменить номер телефона'),
+                  ),
+                ],
               ],
             ),
           ),
@@ -244,12 +488,14 @@ class _NicknameScreenState extends State<NicknameScreen> {
 
 class ChatListScreen extends StatefulWidget {
   final String nickname;
+  final String phone;
   final AppSettings settings;
   final void Function(void Function(AppSettings s)) onSettingsChanged;
 
   const ChatListScreen({
     super.key,
     required this.nickname,
+    required this.phone,
     required this.settings,
     required this.onSettingsChanged,
   });
@@ -679,7 +925,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
                 widget.nickname,
                 style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17),
               ),
-              accountEmail: const Text('Активен'),
+              accountEmail: Text(widget.phone),
               currentAccountPicture: CircleAvatar(
                 backgroundColor: Colors.white.withValues(alpha: 0.22),
                 child: Text(
@@ -693,13 +939,13 @@ class _ChatListScreenState extends State<ChatListScreen> {
               ),
             ),
             ListTile(
-              leading: const Icon(Icons.person_outline),
-              title: const Text('Сменить никнейм'),
+              leading: const Icon(Icons.phone_android_rounded),
+              title: const Text('Сменить номер / аккаунт'),
               onTap: () {
                 Navigator.pushReplacement(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => NicknameScreen(
+                    builder: (_) => PhoneAuthScreen(
                       settings: widget.settings,
                       onSettingsChanged: widget.onSettingsChanged,
                     ),
