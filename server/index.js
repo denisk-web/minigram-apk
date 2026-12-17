@@ -1,22 +1,45 @@
 const WebSocket = require('ws');
 
 const wss = new WebSocket.Server({ port: process.env.PORT || 8080 });
-const clients = new Set();
 
 wss.on('connection', (ws) => {
-  clients.add(ws);
+  ws.room = null;
 
   ws.on('message', (raw) => {
-    // Ожидаем JSON: { "sender": "Алекс", "text": "Привет!", "time": "14:20" }
-    const messageStr = raw.toString();
-    for (const client of clients) {
-      if (client.readyState === WebSocket.OPEN) {
-        client.send(messageStr);
-      }
+    let payload;
+    try {
+      payload = JSON.parse(raw.toString());
+    } catch (_) {
+      return;
+    }
+
+    if (payload.type === 'join' && typeof payload.room === 'string') {
+      ws.room = payload.room;
+      return;
+    }
+
+    if (payload.type === 'message') {
+      const targetRoom = payload.room || ws.room;
+      if (!targetRoom) return;
+
+      const outgoing = JSON.stringify({
+        type: 'message',
+        room: targetRoom,
+        sender: payload.sender || 'Аноним',
+        text: payload.text || '',
+        time: payload.time || '',
+      });
+
+      wss.clients.forEach((client) => {
+        if (
+          client.readyState === WebSocket.OPEN &&
+          client.room === targetRoom
+        ) {
+          client.send(outgoing);
+        }
+      });
     }
   });
-
-  ws.on('close', () => clients.delete(ws));
 });
 
-console.log('WebSocket сервер запущен на порту 8080');
+console.log('WebSocket сервер с поддержкой комнат запущен');
