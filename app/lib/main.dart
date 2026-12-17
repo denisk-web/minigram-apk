@@ -11,23 +11,34 @@ class AppSettings {
   double fontSize = 15.5;
   int bgIndex = 0;
 
-  static const _bgColorsLight = [
-    Color(0xFFD6E5F0),
-    Color(0xFFE3EFE8),
-    Color(0xFFEDE4F5),
-    Color(0xFFF6ECE0),
+  static const _gradientsLight = [
+    [Color(0xFFD6E5F0), Color(0xFFB7D2E8)],
+    [Color(0xFFE3EFE8), Color(0xFFC2DDD0)],
+    [Color(0xFFEDE4F5), Color(0xFFD5C5EA)],
+    [Color(0xFFF6ECE0), Color(0xFFE8D3BA)],
   ];
 
-  static const _bgColorsDark = [
-    Color(0xFF0E1621),
-    Color(0xFF121E28),
-    Color(0xFF191424),
-    Color(0xFF1B1917),
+  static const _gradientsDark = [
+    [Color(0xFF0E1621), Color(0xFF162536)],
+    [Color(0xFF121E28), Color(0xFF1B303A)],
+    [Color(0xFF191424), Color(0xFF281E3B)],
+    [Color(0xFF1B1917), Color(0xFF2D2722)],
   ];
 
-  Color get chatBackground => darkTheme
-      ? _bgColorsDark[bgIndex % _bgColorsDark.length]
-      : _bgColorsLight[bgIndex % _bgColorsLight.length];
+  LinearGradient get chatGradient {
+    final idx = bgIndex % _gradientsLight.length;
+    final colors = darkTheme ? _gradientsDark[idx] : _gradientsLight[idx];
+    return LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: colors,
+    );
+  }
+
+  Color get chatBackground {
+    final idx = bgIndex % _gradientsLight.length;
+    return darkTheme ? _gradientsDark[idx][0] : _gradientsLight[idx][0];
+  }
 }
 
 class TgCloneApp extends StatefulWidget {
@@ -538,27 +549,31 @@ class _ChatListScreenState extends State<ChatListScreen> {
                     },
                   ),
                   const Text(
-                    'Фон переписки',
+                    'Градиент переписки',
                     style: TextStyle(fontWeight: FontWeight.w500),
                   ),
                   const SizedBox(height: 10),
                   Row(
                     children: [0, 1, 2, 3].map((i) {
                       final selected = widget.settings.bgIndex == i;
-                      final previewColor = widget.settings.darkTheme
-                          ? AppSettings._bgColorsDark[i]
-                          : AppSettings._bgColorsLight[i];
+                      final gradColors = widget.settings.darkTheme
+                          ? AppSettings._gradientsDark[i]
+                          : AppSettings._gradientsLight[i];
                       return GestureDetector(
                         onTap: () {
                           widget.onSettingsChanged((s) => s.bgIndex = i);
                           setSheetState(() {});
                         },
                         child: Container(
-                          width: 40,
-                          height: 40,
+                          width: 42,
+                          height: 42,
                           margin: const EdgeInsets.only(right: 12),
                           decoration: BoxDecoration(
-                            color: previewColor,
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: gradColors,
+                            ),
                             shape: BoxShape.circle,
                             border: Border.all(
                               color: selected
@@ -568,7 +583,13 @@ class _ChatListScreenState extends State<ChatListScreen> {
                             ),
                           ),
                           child: selected
-                              ? const Icon(Icons.check, size: 18, color: Color(0xFF517DA2))
+                              ? Icon(
+                                  Icons.check,
+                                  size: 18,
+                                  color: widget.settings.darkTheme
+                                      ? Colors.white
+                                      : const Color(0xFF517DA2),
+                                )
                               : null,
                         ),
                       );
@@ -836,6 +857,52 @@ class _ChatListScreenState extends State<ChatListScreen> {
   }
 }
 
+class _AnimatedMessageTile extends StatefulWidget {
+  final Widget child;
+  final bool animateOnMount;
+
+  const _AnimatedMessageTile({
+    super.key,
+    required this.child,
+    required this.animateOnMount,
+  });
+
+  @override
+  State<_AnimatedMessageTile> createState() => _AnimatedMessageTileState();
+}
+
+class _AnimatedMessageTileState extends State<_AnimatedMessageTile> {
+  late bool _shown;
+
+  @override
+  void initState() {
+    super.initState();
+    _shown = !widget.animateOnMount;
+    if (widget.animateOnMount) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          setState(() => _shown = true);
+        }
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedOpacity(
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeOutCubic,
+      opacity: _shown ? 1.0 : 0.0,
+      child: AnimatedSlide(
+        duration: const Duration(milliseconds: 320),
+        curve: Curves.easeOutCubic,
+        offset: _shown ? Offset.zero : const Offset(0, 0.14),
+        child: widget.child,
+      ),
+    );
+  }
+}
+
 class ChatScreen extends StatefulWidget {
   final String roomId;
   final String chatTitle;
@@ -866,6 +933,7 @@ class _ChatScreenState extends State<ChatScreen> {
   final _scrollController = ScrollController();
 
   final _messages = [];
+  final _animatedIds = {};
   final _pendingQueue = [];
 
   WebSocketChannel? _channel;
@@ -970,6 +1038,7 @@ class _ChatScreenState extends State<ChatScreen> {
               if (existingIdx != -1) {
                 _messages[existingIdx] = decoded;
               } else {
+                if (msgId != null) _animatedIds[msgId.toString()] = true;
                 _messages.add(decoded);
               }
             });
@@ -1075,7 +1144,7 @@ class _ChatScreenState extends State<ChatScreen> {
       } else {
         _scrollController.animateTo(
           target,
-          duration: const Duration(milliseconds: 220),
+          duration: const Duration(milliseconds: 240),
           curve: Curves.easeOutCubic,
         );
       }
@@ -1153,6 +1222,7 @@ class _ChatScreenState extends State<ChatScreen> {
     };
 
     setState(() {
+      _animatedIds[msgId] = true;
       _messages.add(msg);
       _replyTarget = null;
       _showEmojiStrip = false;
@@ -1382,298 +1452,318 @@ class _ChatScreenState extends State<ChatScreen> {
           ),
         ],
       ),
-      body: Stack(
-        children: [
-          Column(
-            children: [
-              Expanded(
-                child: ListView.builder(
-                  controller: _scrollController,
-                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 14),
-                  itemCount: visibleMessages.length,
-                  itemBuilder: (context, index) {
-                    final m = visibleMessages[index];
-                    final senderName = (m['sender'] ?? 'Аноним').toString();
-                    final isMe = senderName == widget.nickname;
-                    final reply = m['replyTo'];
-                    final reactions = m['reactions'];
-                    final isEdited = m['edited'] == true;
+      body: Container(
+        decoration: BoxDecoration(
+          gradient: widget.settings.chatGradient,
+        ),
+        child: Stack(
+          children: [
+            Column(
+              children: [
+                Expanded(
+                  child: ListView.builder(
+                    controller: _scrollController,
+                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 14),
+                    itemCount: visibleMessages.length,
+                    itemBuilder: (context, index) {
+                      final m = visibleMessages[index];
+                      final msgIdStr = (m['id'] ?? index).toString();
+                      final shouldAnimate = _animatedIds[msgIdStr] == true;
+                      if (shouldAnimate) {
+                        _animatedIds[msgIdStr] = false;
+                      }
 
-                    final bubbleColor = isMe
-                        ? (isDark ? const Color(0xFF2B5278) : const Color(0xFFEFFEDD))
-                        : (isDark ? const Color(0xFF182533) : Colors.white);
+                      final senderName = (m['sender'] ?? 'Аноним').toString();
+                      final isMe = senderName == widget.nickname;
+                      final reply = m['replyTo'];
+                      final reactions = m['reactions'];
+                      final isEdited = m['edited'] == true;
 
-                    return GestureDetector(
-                      onLongPress: () => _showMessageActions(m),
-                      child: Align(
-                        alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
-                        child: Container(
-                          margin: const EdgeInsets.symmetric(vertical: 3),
-                          padding: const EdgeInsets.fromLTRB(13, 9, 13, 8),
-                          constraints: BoxConstraints(
-                            maxWidth: MediaQuery.of(context).size.width * 0.78,
-                          ),
-                          decoration: BoxDecoration(
-                            color: bubbleColor,
-                            borderRadius: BorderRadius.only(
-                              topLeft: const Radius.circular(16),
-                              topRight: const Radius.circular(16),
-                              bottomLeft: Radius.circular(isMe ? 16 : 4),
-                              bottomRight: Radius.circular(isMe ? 4 : 16),
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.08),
-                                blurRadius: 4,
-                                offset: const Offset(0, 1),
+                      final bubbleColor = isMe
+                          ? (isDark ? const Color(0xFF2B5278) : const Color(0xFFEFFEDD))
+                          : (isDark ? const Color(0xFF182533) : Colors.white);
+
+                      return _AnimatedMessageTile(
+                        key: ValueKey('msg_$msgIdStr'),
+                        animateOnMount: shouldAnimate,
+                        child: GestureDetector(
+                          onLongPress: () => _showMessageActions(m),
+                          child: Align(
+                            alignment:
+                                isMe ? Alignment.centerRight : Alignment.centerLeft,
+                            child: Container(
+                              margin: const EdgeInsets.symmetric(vertical: 3),
+                              padding: const EdgeInsets.fromLTRB(13, 9, 13, 8),
+                              constraints: BoxConstraints(
+                                maxWidth: MediaQuery.of(context).size.width * 0.78,
                               ),
-                            ],
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (!isMe)
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 3),
-                                  child: Text(
-                                    senderName,
-                                    style: const TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: Color(0xFF4A90E2),
-                                    ),
-                                  ),
+                              decoration: BoxDecoration(
+                                color: bubbleColor,
+                                borderRadius: BorderRadius.only(
+                                  topLeft: const Radius.circular(16),
+                                  topRight: const Radius.circular(16),
+                                  bottomLeft: Radius.circular(isMe ? 16 : 4),
+                                  bottomRight: Radius.circular(isMe ? 4 : 16),
                                 ),
-                              if (reply is Map)
-                                Container(
-                                  margin: const EdgeInsets.only(bottom: 6),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 9,
-                                    vertical: 6,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: Colors.black.withValues(alpha: 0.07),
-                                    borderRadius: BorderRadius.circular(10),
-                                    border: const Border(
-                                      left: BorderSide(
-                                        color: Color(0xFF54A9EB),
-                                        width: 3,
-                                      ),
-                                    ),
-                                  ),
-                                  child: Text(
-                                    '${reply['sender'] ?? ''}: ${reply['text'] ?? ''}',
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontSize: 12),
-                                  ),
-                                ),
-                              Wrap(
-                                alignment: WrapAlignment.end,
-                                crossAxisAlignment: WrapCrossAlignment.end,
-                                spacing: 8,
-                                children: [
-                                  Text(
-                                    (m['text'] ?? '').toString(),
-                                    style: TextStyle(
-                                      fontSize: widget.settings.fontSize,
-                                      height: 1.32,
-                                    ),
-                                  ),
-                                  Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Text(
-                                        '${isEdited ? 'изм. ' : ''}${m['time'] ?? ''}',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          color: isMe
-                                              ? (isDark
-                                                  ? Colors.white60
-                                                  : const Color(0xFF5FA65A))
-                                              : Colors.grey,
-                                        ),
-                                      ),
-                                      if (isMe) ...[
-                                        const SizedBox(width: 3),
-                                        Icon(
-                                          Icons.done_all_rounded,
-                                          size: 14,
-                                          color: isDark
-                                              ? const Color(0xFF7BC8F6)
-                                              : const Color(0xFF5FA65A),
-                                        ),
-                                      ],
-                                    ],
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.08),
+                                    blurRadius: 4,
+                                    offset: const Offset(0, 1),
                                   ),
                                 ],
                               ),
-                              if (reactions is Map && reactions.isNotEmpty)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 6),
-                                  child: Wrap(
-                                    spacing: 5,
-                                    runSpacing: 4,
-                                    children: reactions.entries.map((e) {
-                                      final cnt = e.value is List
-                                          ? (e.value as List).length
-                                          : 1;
-                                      return Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 8,
-                                          vertical: 2,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (!isMe)
+                                    Padding(
+                                      padding: const EdgeInsets.only(bottom: 3),
+                                      child: Text(
+                                        senderName,
+                                        style: const TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: Color(0xFF4A90E2),
                                         ),
-                                        decoration: BoxDecoration(
-                                          color: const Color(0xFF54A9EB)
-                                              .withValues(alpha: 0.16),
-                                          borderRadius: BorderRadius.circular(12),
-                                        ),
-                                        child: Text(
-                                          '${e.key} $cnt',
-                                          style: const TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  if (reply is Map)
+                                    Container(
+                                      margin: const EdgeInsets.only(bottom: 6),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 9,
+                                        vertical: 6,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: Colors.black.withValues(alpha: 0.07),
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: const Border(
+                                          left: BorderSide(
+                                            color: Color(0xFF54A9EB),
+                                            width: 3,
                                           ),
                                         ),
-                                      );
-                                    }).toList(),
+                                      ),
+                                      child: Text(
+                                        '${reply['sender'] ?? ''}: ${reply['text'] ?? ''}',
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(fontSize: 12),
+                                      ),
+                                    ),
+                                  Wrap(
+                                    alignment: WrapAlignment.end,
+                                    crossAxisAlignment: WrapCrossAlignment.end,
+                                    spacing: 8,
+                                    children: [
+                                      Text(
+                                        (m['text'] ?? '').toString(),
+                                        style: TextStyle(
+                                          fontSize: widget.settings.fontSize,
+                                          height: 1.32,
+                                        ),
+                                      ),
+                                      Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            '${isEdited ? 'изм. ' : ''}${m['time'] ?? ''}',
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              color: isMe
+                                                  ? (isDark
+                                                      ? Colors.white60
+                                                      : const Color(0xFF5FA65A))
+                                                  : Colors.grey,
+                                            ),
+                                          ),
+                                          if (isMe) ...[
+                                            const SizedBox(width: 3),
+                                            Icon(
+                                              Icons.done_all_rounded,
+                                              size: 14,
+                                              color: isDark
+                                                  ? const Color(0xFF7BC8F6)
+                                                  : const Color(0xFF5FA65A),
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    ],
                                   ),
-                                ),
-                            ],
+                                  if (reactions is Map && reactions.isNotEmpty)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 6),
+                                      child: Wrap(
+                                        spacing: 5,
+                                        runSpacing: 4,
+                                        children: reactions.entries.map((e) {
+                                          final cnt = e.value is List
+                                              ? (e.value as List).length
+                                              : 1;
+                                          return Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 2,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFF54A9EB)
+                                                  .withValues(alpha: 0.16),
+                                              borderRadius: BorderRadius.circular(12),
+                                            ),
+                                            child: Text(
+                                              '${e.key} $cnt',
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          );
+                                        }).toList(),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-              if (_replyTarget != null || _editingId != null)
-                Container(
-                  color: isDark ? const Color(0xFF1F2C3A) : const Color(0xFFF4F7FA),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  child: Row(
-                    children: [
-                      Icon(
-                        _editingId != null ? Icons.edit_rounded : Icons.reply_rounded,
-                        size: 18,
-                        color: const Color(0xFF54A9EB),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          _editingId != null
-                              ? 'Редактирование сообщения'
-                              : 'Ответ ${_replyTarget?['sender'] ?? ''}: ${_replyTarget?['text'] ?? ''}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 13),
-                        ),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.close_rounded, size: 18),
-                        onPressed: () {
-                          setState(() {
-                            _replyTarget = null;
-                            _editingId = null;
-                            _controller.clear();
-                          });
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              if (_showEmojiStrip)
-                Container(
-                  color: isDark ? const Color(0xFF1C2733) : const Color(0xFFF7F9FB),
-                  padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: _quickEmojis.map((emo) {
-                      return InkWell(
-                        borderRadius: BorderRadius.circular(10),
-                        onTap: () => _insertEmoji(emo),
-                        child: Padding(
-                          padding: const EdgeInsets.all(6),
-                          child: Text(emo, style: const TextStyle(fontSize: 24)),
                         ),
                       );
-                    }).toList(),
+                    },
                   ),
                 ),
-              SafeArea(
-                top: false,
-                child: Container(
-                  color: isDark ? const Color(0xFF17212B) : Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                  child: Row(
-                    children: [
-                      IconButton(
-                        icon: Icon(
-                          _showEmojiStrip
-                              ? Icons.keyboard_rounded
-                              : Icons.emoji_emotions_outlined,
-                          color: Colors.grey,
+                if (_replyTarget != null || _editingId != null)
+                  Container(
+                    color:
+                        isDark ? const Color(0xFF1F2C3A) : const Color(0xFFF4F7FA),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    child: Row(
+                      children: [
+                        Icon(
+                          _editingId != null
+                              ? Icons.edit_rounded
+                              : Icons.reply_rounded,
+                          size: 18,
+                          color: const Color(0xFF54A9EB),
                         ),
-                        onPressed: () {
-                          setState(() => _showEmojiStrip = !_showEmojiStrip);
-                        },
-                      ),
-                      Expanded(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          decoration: BoxDecoration(
-                            color: isDark
-                                ? const Color(0xFF242F3D)
-                                : const Color(0xFFF1F4F8),
-                            borderRadius: BorderRadius.circular(22),
-                          ),
-                          child: TextField(
-                            controller: _controller,
-                            onChanged: _onTextChanged,
-                            minLines: 1,
-                            maxLines: 4,
-                            decoration: const InputDecoration(
-                              hintText: 'Сообщение',
-                              border: InputBorder.none,
-                            ),
-                            onSubmitted: (_) => _submitInput(),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      CircleAvatar(
-                        radius: 21,
-                        backgroundColor: const Color(0xFF54A9EB),
-                        child: IconButton(
-                          icon: Icon(
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
                             _editingId != null
-                                ? Icons.check_rounded
-                                : Icons.send_rounded,
-                            color: Colors.white,
-                            size: 20,
+                                ? 'Редактирование сообщения'
+                                : 'Ответ ${_replyTarget?['sender'] ?? ''}: ${_replyTarget?['text'] ?? ''}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 13),
                           ),
-                          onPressed: _submitInput,
                         ),
-                      ),
-                    ],
+                        IconButton(
+                          icon: const Icon(Icons.close_rounded, size: 18),
+                          onPressed: () {
+                            setState(() {
+                              _replyTarget = null;
+                              _editingId = null;
+                              _controller.clear();
+                            });
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                if (_showEmojiStrip)
+                  Container(
+                    color:
+                        isDark ? const Color(0xFF1C2733) : const Color(0xFFF7F9FB),
+                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      children: _quickEmojis.map((emo) {
+                        return InkWell(
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: () => _insertEmoji(emo),
+                          child: Padding(
+                            padding: const EdgeInsets.all(6),
+                            child: Text(emo, style: const TextStyle(fontSize: 24)),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                SafeArea(
+                  top: false,
+                  child: Container(
+                    color: isDark ? const Color(0xFF17212B) : Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    child: Row(
+                      children: [
+                        IconButton(
+                          icon: Icon(
+                            _showEmojiStrip
+                                ? Icons.keyboard_rounded
+                                : Icons.emoji_emotions_outlined,
+                            color: Colors.grey,
+                          ),
+                          onPressed: () {
+                            setState(() => _showEmojiStrip = !_showEmojiStrip);
+                          },
+                        ),
+                        Expanded(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? const Color(0xFF242F3D)
+                                  : const Color(0xFFF1F4F8),
+                              borderRadius: BorderRadius.circular(22),
+                            ),
+                            child: TextField(
+                              controller: _controller,
+                              onChanged: _onTextChanged,
+                              minLines: 1,
+                              maxLines: 4,
+                              decoration: const InputDecoration(
+                                hintText: 'Сообщение',
+                                border: InputBorder.none,
+                              ),
+                              onSubmitted: (_) => _submitInput(),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        CircleAvatar(
+                          radius: 21,
+                          backgroundColor: const Color(0xFF54A9EB),
+                          child: IconButton(
+                            icon: Icon(
+                              _editingId != null
+                                  ? Icons.check_rounded
+                                  : Icons.send_rounded,
+                              color: Colors.white,
+                              size: 20,
+                            ),
+                            onPressed: _submitInput,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ],
-          ),
-          if (_showScrollDown)
-            Positioned(
-              right: 16,
-              bottom: 76,
-              child: FloatingActionButton.small(
-                backgroundColor: const Color(0xFF517DA2),
-                foregroundColor: Colors.white,
-                onPressed: () => _scrollToBottom(),
-                child: const Icon(Icons.keyboard_arrow_down_rounded),
-              ),
+              ],
             ),
-        ],
+            if (_showScrollDown)
+              Positioned(
+                right: 16,
+                bottom: 76,
+                child: FloatingActionButton.small(
+                  backgroundColor: const Color(0xFF517DA2),
+                  foregroundColor: Colors.white,
+                  onPressed: () => _scrollToBottom(),
+                  child: const Icon(Icons.keyboard_arrow_down_rounded),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
