@@ -114,7 +114,7 @@ class ChatListScreen extends StatefulWidget {
 }
 
 class _ChatListScreenState extends State<ChatListScreen> {
-  final List> _chats = [
+  final _chats = [
     {
       'room': 'favorites',
       'name': 'Избранное',
@@ -138,7 +138,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
     },
   ];
 
-  static const List<Color> _avatarColors = [
+  static const _avatarColors = [
     Colors.purple,
     Colors.indigo,
     Colors.green,
@@ -345,8 +345,7 @@ class _ChatScreenState extends State<ChatScreen> {
   final _controller = TextEditingController();
   final _messages = [];
 
-  // Замените на адрес вашего сервера (ws://IP:8080 или wss://ваш-домен)
-  static const String _serverUrl = 'ws://10.0.2.2:8080';
+  static const _serverUrl = 'ws://10.0.2.2:8080';
 
   WebSocketChannel? _channel;
   StreamSubscription? _sub;
