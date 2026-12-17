@@ -31,13 +31,26 @@ class ChatListScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final chats = [
-      {'name': 'Избранное', 'last': 'Заметки и ссылки', 'time': '14:20', 'color': Colors.blue},
-      {'name': 'Общий чат', 'last': 'Нажмите, чтобы открыть диалог', 'time': '14:15', 'color': Colors.teal},
+      {
+        'name': 'Избранное',
+        'last': 'Заметки и ссылки',
+        'time': '14:20',
+        'color': Colors.blue,
+      },
+      {
+        'name': 'Общий чат',
+        'last': 'Нажмите, чтобы открыть диалог',
+        'time': '14:15',
+        'color': Colors.teal,
+      },
     ];
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Telegram', style: TextStyle(fontWeight: FontWeight.w600)),
+        title: const Text(
+          'Telegram',
+          style: TextStyle(fontWeight: FontWeight.w600),
+        ),
         actions: [
           IconButton(icon: const Icon(Icons.search), onPressed: () {}),
         ],
@@ -48,7 +61,10 @@ class ChatListScreen extends StatelessWidget {
           children: const [
             UserAccountsDrawerHeader(
               decoration: BoxDecoration(color: Color(0xFF517DA2)),
-              accountName: Text('Пользователь', style: TextStyle(fontWeight: FontWeight.bold)),
+              accountName: Text(
+                'Пользователь',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
               accountEmail: Text('+7 900 000-00-00'),
               currentAccountPicture: CircleAvatar(
                 backgroundColor: Color(0xFF3E6586),
@@ -56,7 +72,10 @@ class ChatListScreen extends StatelessWidget {
               ),
             ),
             ListTile(leading: Icon(Icons.group), title: Text('Создать группу')),
-            ListTile(leading: Icon(Icons.bookmark_border), title: Text('Избранное')),
+            ListTile(
+              leading: Icon(Icons.bookmark_border),
+              title: Text('Избранное'),
+            ),
             ListTile(leading: Icon(Icons.settings), title: Text('Настройки')),
           ],
         ),
@@ -67,18 +86,35 @@ class ChatListScreen extends StatelessWidget {
         itemBuilder: (context, index) {
           final chat = chats[index];
           return ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 4,
+            ),
             leading: CircleAvatar(
               radius: 26,
               backgroundColor: chat['color'] as Color,
               child: Text(
                 (chat['name'] as String)[0],
-                style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
-            title: Text(chat['name'] as String, style: const TextStyle(fontWeight: FontWeight.w600)),
-            subtitle: Text(chat['last'] as String, maxLines: 1, overflow: TextOverflow.ellipsis),
-            trailing: Text(chat['time'] as String, style: const TextStyle(color: Colors.grey, fontSize: 12)),
+            title: Text(
+              chat['name'] as String,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            subtitle: Text(
+              chat['last'] as String,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            trailing: Text(
+              chat['time'] as String,
+              style: const TextStyle(color: Colors.grey, fontSize: 12),
+            ),
             onTap: () => Navigator.push(
               context,
               MaterialPageRoute(
@@ -107,9 +143,8 @@ class ChatScreen extends StatefulWidget {
 
 class _ChatScreenState extends State<ChatScreen> {
   final _controller = TextEditingController();
-    final List> _messages = [];
+  final List> _messages = [];
 
-  // Укажите здесь адрес вашего сервера (для эмулятора Android: ws://10.0.2.2:8080)
   late final WebSocketChannel _channel;
   final String _myName = 'Я';
 
@@ -117,12 +152,15 @@ class _ChatScreenState extends State<ChatScreen> {
   void initState() {
     super.initState();
     _channel = WebSocketChannel.connect(Uri.parse('ws://10.0.2.2:8080'));
-    _channel.stream.listen((data) {
-      final decoded = jsonDecode(data as String) as Map<String, dynamic>;
-      setState(() {
-        _messages.add(decoded);
-      });
-    }, onError: (_) {});
+    _channel.stream.listen(
+      (data) {
+        final decoded = jsonDecode(data as String) as Map<String, dynamic>;
+        setState(() {
+          _messages.add(decoded);
+        });
+      },
+      onError: (_) {},
+    );
   }
 
   void _sendMessage() {
@@ -130,7 +168,8 @@ class _ChatScreenState extends State<ChatScreen> {
     if (text.isEmpty) return;
 
     final now = TimeOfDay.now();
-    final timeStr = '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+    final timeStr =
+        '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
 
     final msg = {'sender': _myName, 'text': text, 'time': timeStr};
     _channel.sink.add(jsonEncode(msg));
@@ -147,7 +186,7 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFD7E4EE), // Классический фон чата Telegram
+      backgroundColor: const Color(0xFFD7E4EE),
       appBar: AppBar(
         titleSpacing: 0,
         title: Row(
@@ -155,14 +194,20 @@ class _ChatScreenState extends State<ChatScreen> {
             CircleAvatar(
               radius: 18,
               backgroundColor: const Color(0xFF3E6586),
-              child: Text(widget.chatTitle[0], style: const TextStyle(color: Colors.white)),
+              child: Text(
+                widget.chatTitle[0],
+                style: const TextStyle(color: Colors.white),
+              ),
             ),
             const SizedBox(width: 10),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(widget.chatTitle, style: const TextStyle(fontSize: 16)),
-                const Text('в сети', style: TextStyle(fontSize: 12, color: Colors.white70)),
+                const Text(
+                  'в сети',
+                  style: TextStyle(fontSize: 12, color: Colors.white70),
+                ),
               ],
             ),
           ],
@@ -181,8 +226,13 @@ class _ChatScreenState extends State<ChatScreen> {
                   alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
                   child: Container(
                     margin: const EdgeInsets.symmetric(vertical: 3),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    constraints: BoxConstraints(
+                      maxWidth: MediaQuery.of(context).size.width * 0.75,
+                    ),
                     decoration: BoxDecoration(
                       color: isMe ? const Color(0xFFEFFEDD) : Colors.white,
                       borderRadius: BorderRadius.only(
@@ -191,19 +241,26 @@ class _ChatScreenState extends State<ChatScreen> {
                         bottomLeft: Radius.circular(isMe ? 14 : 2),
                         bottomRight: Radius.circular(isMe ? 2 : 14),
                       ),
-                      boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 1)],
+                      boxShadow: const [
+                        BoxShadow(color: Colors.black12, blurRadius: 1),
+                      ],
                     ),
                     child: Wrap(
                       alignment: WrapAlignment.end,
                       crossAxisAlignment: WrapCrossAlignment.end,
                       spacing: 8,
                       children: [
-                        Text(m['text'] ?? '', style: const TextStyle(fontSize: 15)),
+                        Text(
+                          m['text'] ?? '',
+                          style: const TextStyle(fontSize: 15),
+                        ),
                         Text(
                           m['time'] ?? '',
                           style: TextStyle(
                             fontSize: 11,
-                            color: isMe ? const Color(0xFF5FA65A) : Colors.grey,
+                            color: isMe
+                                ? const Color(0xFF5FA65A)
+                                : Colors.grey,
                           ),
                         ),
                       ],
@@ -219,7 +276,10 @@ class _ChatScreenState extends State<ChatScreen> {
             child: Row(
               children: [
                 IconButton(
-                  icon: const Icon(Icons.emoji_emotions_outlined, color: Colors.grey),
+                  icon: const Icon(
+                    Icons.emoji_emotions_outlined,
+                    color: Colors.grey,
+                  ),
                   onPressed: () {},
                 ),
                 Expanded(
