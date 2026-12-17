@@ -20,13 +20,93 @@ class TgCloneApp extends StatelessWidget {
         ),
         scaffoldBackgroundColor: Colors.white,
       ),
-      home: const ChatListScreen(),
+      home: const NicknameScreen(),
+    );
+  }
+}
+
+class NicknameScreen extends StatefulWidget {
+  const NicknameScreen({super.key});
+
+  @override
+  State<NicknameScreen> createState() => _NicknameScreenState();
+}
+
+class _NicknameScreenState extends State<NicknameScreen> {
+  final _nameController = TextEditingController();
+
+  void _continueToChats() {
+    final raw = _nameController.text.trim();
+    final nickname = raw.isEmpty ? 'Гость' : raw;
+
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ChatListScreen(nickname: nickname),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Ваш никнейм'),
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const CircleAvatar(
+              radius: 40,
+              backgroundColor: Color(0xFF54A9EB),
+              child: Icon(Icons.person_add_alt_1, color: Colors.white, size: 40),
+            ),
+            const SizedBox(height: 20),
+            const Text(
+              'Как вас будут видеть в чатах?',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _nameController,
+              textInputAction: TextInputAction.done,
+              decoration: const InputDecoration(
+                labelText: 'Никнейм',
+                hintText: 'Например, Алексей',
+                border: OutlineInputBorder(),
+              ),
+              onSubmitted: (_) => _continueToChats(),
+            ),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF517DA2),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+              onPressed: _continueToChats,
+              child: const Text('Продолжить', style: TextStyle(fontSize: 16)),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
 
 class ChatListScreen extends StatelessWidget {
-  const ChatListScreen({super.key});
+  final String nickname;
+  const ChatListScreen({super.key, required this.nickname});
 
   @override
   Widget build(BuildContext context) {
@@ -58,25 +138,35 @@ class ChatListScreen extends StatelessWidget {
       drawer: Drawer(
         child: ListView(
           padding: EdgeInsets.zero,
-          children: const [
+          children: [
             UserAccountsDrawerHeader(
-              decoration: BoxDecoration(color: Color(0xFF517DA2)),
+              decoration: const BoxDecoration(color: Color(0xFF517DA2)),
               accountName: Text(
-                'Пользователь',
-                style: TextStyle(fontWeight: FontWeight.bold),
+                nickname,
+                style: const TextStyle(fontWeight: FontWeight.bold),
               ),
-              accountEmail: Text('+7 900 000-00-00'),
+              accountEmail: const Text('В сети'),
               currentAccountPicture: CircleAvatar(
-                backgroundColor: Color(0xFF3E6586),
-                child: Icon(Icons.person, color: Colors.white, size: 32),
+                backgroundColor: const Color(0xFF3E6586),
+                child: Text(
+                  nickname[0].toUpperCase(),
+                  style: const TextStyle(color: Colors.white, fontSize: 28),
+                ),
               ),
             ),
-            ListTile(leading: Icon(Icons.group), title: Text('Создать группу')),
             ListTile(
-              leading: Icon(Icons.bookmark_border),
-              title: Text('Избранное'),
+              leading: const Icon(Icons.edit),
+              title: const Text('Сменить никнейм'),
+              onTap: () {
+                Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(builder: (_) => const NicknameScreen()),
+                );
+              },
             ),
-            ListTile(leading: Icon(Icons.settings), title: Text('Настройки')),
+            const ListTile(leading: Icon(Icons.group), title: Text('Создать группу')),
+            const ListTile(leading: Icon(Icons.bookmark_border), title: Text('Избранное')),
+            const ListTile(leading: Icon(Icons.settings), title: Text('Настройки')),
           ],
         ),
       ),
@@ -118,7 +208,10 @@ class ChatListScreen extends StatelessWidget {
             onTap: () => Navigator.push(
               context,
               MaterialPageRoute(
-                builder: (_) => ChatScreen(chatTitle: chat['name'] as String),
+                builder: (_) => ChatScreen(
+                  chatTitle: chat['name'] as String,
+                  nickname: nickname,
+                ),
               ),
             ),
           );
@@ -135,7 +228,12 @@ class ChatListScreen extends StatelessWidget {
 
 class ChatScreen extends StatefulWidget {
   final String chatTitle;
-  const ChatScreen({super.key, required this.chatTitle});
+  final String nickname;
+  const ChatScreen({
+    super.key,
+    required this.chatTitle,
+    required this.nickname,
+  });
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
@@ -145,8 +243,8 @@ class _ChatScreenState extends State<ChatScreen> {
   final _controller = TextEditingController();
   final _messages = [];
 
+  // Укажите адрес вашего сервера (например, ws://192.168.1.50:8080 или wss://...)
   late final WebSocketChannel _channel;
-  final String _myName = 'Я';
 
   @override
   void initState() {
@@ -154,7 +252,7 @@ class _ChatScreenState extends State<ChatScreen> {
     _channel = WebSocketChannel.connect(Uri.parse('ws://10.0.2.2:8080'));
     _channel.stream.listen(
       (data) {
-        final decoded = jsonDecode(data as String) as Map<String, dynamic>;
+        final decoded = jsonDecode(data as String);
         setState(() {
           _messages.add(decoded);
         });
@@ -171,7 +269,11 @@ class _ChatScreenState extends State<ChatScreen> {
     final timeStr =
         '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
 
-    final msg = {'sender': _myName, 'text': text, 'time': timeStr};
+    final msg = {
+      'sender': widget.nickname,
+      'text': text,
+      'time': timeStr,
+    };
     _channel.sink.add(jsonEncode(msg));
     _controller.clear();
   }
@@ -204,9 +306,9 @@ class _ChatScreenState extends State<ChatScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(widget.chatTitle, style: const TextStyle(fontSize: 16)),
-                const Text(
-                  'в сети',
-                  style: TextStyle(fontSize: 12, color: Colors.white70),
+                Text(
+                  'Вы: ${widget.nickname}',
+                  style: const TextStyle(fontSize: 12, color: Colors.white70),
                 ),
               ],
             ),
@@ -221,7 +323,9 @@ class _ChatScreenState extends State<ChatScreen> {
               itemCount: _messages.length,
               itemBuilder: (context, index) {
                 final m = _messages[index];
-                final isMe = m['sender'] == _myName;
+                final senderName = (m['sender'] ?? 'Аноним').toString();
+                final isMe = senderName == widget.nickname;
+
                 return Align(
                   alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
                   child: Container(
@@ -245,23 +349,41 @@ class _ChatScreenState extends State<ChatScreen> {
                         BoxShadow(color: Colors.black12, blurRadius: 1),
                       ],
                     ),
-                    child: Wrap(
-                      alignment: WrapAlignment.end,
-                      crossAxisAlignment: WrapCrossAlignment.end,
-                      spacing: 8,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          m['text'] ?? '',
-                          style: const TextStyle(fontSize: 15),
-                        ),
-                        Text(
-                          m['time'] ?? '',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: isMe
-                                ? const Color(0xFF5FA65A)
-                                : Colors.grey,
+                        if (!isMe)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 2),
+                            child: Text(
+                              senderName,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF517DA2),
+                              ),
+                            ),
                           ),
+                        Wrap(
+                          alignment: WrapAlignment.end,
+                          crossAxisAlignment: WrapCrossAlignment.end,
+                          spacing: 8,
+                          children: [
+                            Text(
+                              (m['text'] ?? '').toString(),
+                              style: const TextStyle(fontSize: 15),
+                            ),
+                            Text(
+                              (m['time'] ?? '').toString(),
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: isMe
+                                    ? const Color(0xFF5FA65A)
+                                    : Colors.grey,
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
