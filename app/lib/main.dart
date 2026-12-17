@@ -8,25 +8,26 @@ void main() => runApp(const TgCloneApp());
 
 class AppSettings {
   bool darkTheme = false;
-  double fontSize = 15.0;
+  double fontSize = 15.5;
   int bgIndex = 0;
 
   static const _bgColorsLight = [
-    Color(0xFFD7E4EE),
-    Color(0xFFE6EFEA),
-    Color(0xFFF3E8EE),
-    Color(0xFFF7EFE1),
+    Color(0xFFD6E5F0),
+    Color(0xFFE3EFE8),
+    Color(0xFFEDE4F5),
+    Color(0xFFF6ECE0),
   ];
 
   static const _bgColorsDark = [
     Color(0xFF0E1621),
-    Color(0xFF131F24),
-    Color(0xFF1D1524),
-    Color(0xFF1A1C1E),
+    Color(0xFF121E28),
+    Color(0xFF191424),
+    Color(0xFF1B1917),
   ];
 
-  Color get chatBackground =>
-      darkTheme ? _bgColorsDark[bgIndex % _bgColorsDark.length] : _bgColorsLight[bgIndex % _bgColorsLight.length];
+  Color get chatBackground => darkTheme
+      ? _bgColorsDark[bgIndex % _bgColorsDark.length]
+      : _bgColorsLight[bgIndex % _bgColorsLight.length];
 }
 
 class TgCloneApp extends StatefulWidget {
@@ -52,22 +53,33 @@ class _TgCloneAppState extends State<TgCloneApp> {
       debugShowCheckedModeBanner: false,
       themeMode: isDark ? ThemeMode.dark : ThemeMode.light,
       theme: ThemeData(
+        useMaterial3: true,
         brightness: Brightness.light,
-        primaryColor: const Color(0xFF517DA2),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF517DA2),
+          brightness: Brightness.light,
+        ),
         appBarTheme: const AppBarTheme(
           backgroundColor: Color(0xFF517DA2),
           foregroundColor: Colors.white,
-          elevation: 1,
+          elevation: 0,
+          scrolledUnderElevation: 2,
         ),
         scaffoldBackgroundColor: Colors.white,
       ),
       darkTheme: ThemeData(
+        useMaterial3: true,
         brightness: Brightness.dark,
-        primaryColor: const Color(0xFF212D3B),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF54A9EB),
+          brightness: Brightness.dark,
+          surface: const Color(0xFF17212B),
+        ),
         appBarTheme: const AppBarTheme(
           backgroundColor: Color(0xFF212D3B),
           foregroundColor: Colors.white,
-          elevation: 1,
+          elevation: 0,
+          scrolledUnderElevation: 2,
         ),
         scaffoldBackgroundColor: const Color(0xFF17212B),
       ),
@@ -120,47 +132,99 @@ class _NicknameScreenState extends State<NicknameScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = widget.settings.darkTheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Ваш никнейм')),
-      body: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const CircleAvatar(
-              radius: 40,
-              backgroundColor: Color(0xFF54A9EB),
-              child: Icon(Icons.person_add_alt_1, color: Colors.white, size: 40),
-            ),
-            const SizedBox(height: 20),
-            const Text(
-              'Как вас будут видеть в чатах?',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _nameController,
-              textInputAction: TextInputAction.done,
-              decoration: const InputDecoration(
-                labelText: 'Никнейм',
-                hintText: 'Например, Алексей',
-                border: OutlineInputBorder(),
+      appBar: AppBar(
+        title: const Text('Telegram', style: TextStyle(fontWeight: FontWeight.w600)),
+      ),
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF212D3B) : const Color(0xFFF6F9FC),
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(
+                color: isDark ? Colors.white10 : Colors.black12,
               ),
-              onSubmitted: (_) => _continueToChats(),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.06),
+                  blurRadius: 20,
+                  offset: const Offset(0, 8),
+                ),
+              ],
             ),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF517DA2),
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-              ),
-              onPressed: _continueToChats,
-              child: const Text('Продолжить', style: TextStyle(fontSize: 16)),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 84,
+                    height: 84,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [Color(0xFF64B5F6), Color(0xFF3E6586)],
+                      ),
+                    ),
+                    child: const Icon(Icons.send_rounded, color: Colors.white, size: 40),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                const Text(
+                  'Ваш никнейм',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Введите имя, под которым вас увидят в комнатах',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: isDark ? Colors.white70 : Colors.black54,
+                  ),
+                ),
+                const SizedBox(height: 22),
+                TextField(
+                  controller: _nameController,
+                  textInputAction: TextInputAction.done,
+                  decoration: InputDecoration(
+                    labelText: 'Никнейм',
+                    hintText: 'Например, Алексей',
+                    prefixIcon: const Icon(Icons.person_outline_rounded),
+                    filled: true,
+                    fillColor: isDark ? const Color(0xFF17212B) : Colors.white,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  onSubmitted: (_) => _continueToChats(),
+                ),
+                const SizedBox(height: 18),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF517DA2),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 15),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  onPressed: _continueToChats,
+                  child: const Text(
+                    'Начать общение',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -192,7 +256,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
       'name': 'Избранное',
       'last': 'Заметки и ссылки',
       'time': '14:20',
-      'color': Colors.blue,
+      'color': const Color(0xFF4A90E2),
       'pinned': true,
       'unread': 0,
     },
@@ -201,7 +265,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
       'name': 'Общий чат',
       'last': 'Комната для всех участников',
       'time': '14:15',
-      'color': Colors.teal,
+      'color': const Color(0xFF26A69A),
       'pinned': false,
       'unread': 0,
     },
@@ -210,18 +274,18 @@ class _ChatListScreenState extends State<ChatListScreen> {
       'name': 'Флудилка',
       'last': 'Отдельная комната №3',
       'time': '14:05',
-      'color': Colors.deepOrange,
+      'color': const Color(0xFFEF6C00),
       'pinned': false,
       'unread': 0,
     },
   ];
 
   static const _avatarColors = [
-    Colors.purple,
-    Colors.indigo,
-    Colors.green,
-    Colors.brown,
-    Colors.pink,
+    Color(0xFF7E57C2),
+    Color(0xFF5C6BC0),
+    Color(0xFF43A047),
+    Color(0xFF8D6E63),
+    Color(0xFFEC407A),
   ];
 
   String? _activeRoomId;
@@ -276,6 +340,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
                   'pinned': false,
                   'unread': 0,
                 });
+                _sortChats();
               });
               try {
                 ch.sink.add(jsonEncode({
@@ -345,23 +410,26 @@ class _ChatListScreenState extends State<ChatListScreen> {
       context: context,
       builder: (ctx) {
         return AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
           title: const Text('Новая комната'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
                 controller: titleController,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Название чата',
                   hintText: 'Например, Друзья',
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                 ),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: roomController,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Код комнаты',
                   hintText: 'Например, friends-1',
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                 ),
               ),
             ],
@@ -371,7 +439,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
               onPressed: () => Navigator.pop(ctx),
               child: const Text('Отмена'),
             ),
-            ElevatedButton(
+            FilledButton(
               onPressed: () {
                 final title = titleController.text.trim();
                 final rawRoom = roomController.text.trim();
@@ -416,20 +484,37 @@ class _ChatListScreenState extends State<ChatListScreen> {
   void _openSettingsSheet() {
     showModalBottomSheet(
       context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
       builder: (ctx) {
         return StatefulBuilder(
           builder: (ctx2, setSheetState) {
             return Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Настройки интерфейса',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  Center(
+                    child: Container(
+                      width: 38,
+                      height: 4,
+                      margin: const EdgeInsets.only(bottom: 14),
+                      decoration: BoxDecoration(
+                        color: Colors.grey.withValues(alpha: 0.4),
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                    ),
                   ),
+                  const Text(
+                    'Оформление',
+                    style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 8),
                   SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    secondary: const Icon(Icons.dark_mode_outlined),
                     title: const Text('Тёмная тема'),
                     value: widget.settings.darkTheme,
                     onChanged: (v) {
@@ -437,44 +522,58 @@ class _ChatListScreenState extends State<ChatListScreen> {
                       setSheetState(() {});
                     },
                   ),
-                  const Text('Размер шрифта сообщений'),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Размер текста: ${widget.settings.fontSize.round()} pt',
+                    style: const TextStyle(fontWeight: FontWeight.w500),
+                  ),
                   Slider(
                     min: 13,
                     max: 21,
                     divisions: 8,
-                    label: widget.settings.fontSize.round().toString(),
                     value: widget.settings.fontSize,
                     onChanged: (v) {
                       widget.onSettingsChanged((s) => s.fontSize = v);
                       setSheetState(() {});
                     },
                   ),
-                  const Text('Фон экрана чата'),
-                  const SizedBox(height: 8),
+                  const Text(
+                    'Фон переписки',
+                    style: TextStyle(fontWeight: FontWeight.w500),
+                  ),
+                  const SizedBox(height: 10),
                   Row(
                     children: [0, 1, 2, 3].map((i) {
                       final selected = widget.settings.bgIndex == i;
+                      final previewColor = widget.settings.darkTheme
+                          ? AppSettings._bgColorsDark[i]
+                          : AppSettings._bgColorsLight[i];
                       return GestureDetector(
                         onTap: () {
                           widget.onSettingsChanged((s) => s.bgIndex = i);
                           setSheetState(() {});
                         },
                         child: Container(
-                          width: 36,
-                          height: 36,
-                          margin: const EdgeInsets.only(right: 10),
+                          width: 40,
+                          height: 40,
+                          margin: const EdgeInsets.only(right: 12),
                           decoration: BoxDecoration(
-                            color: Colors.primaries[i * 3 % Colors.primaries.length].shade100,
+                            color: previewColor,
                             shape: BoxShape.circle,
-                            border: selected
-                                ? Border.all(color: const Color(0xFF517DA2), width: 3)
-                                : null,
+                            border: Border.all(
+                              color: selected
+                                  ? const Color(0xFF54A9EB)
+                                  : Colors.black26,
+                              width: selected ? 3 : 1,
+                            ),
                           ),
+                          child: selected
+                              ? const Icon(Icons.check, size: 18, color: Color(0xFF517DA2))
+                              : null,
                         ),
                       );
                     }).toList(),
                   ),
-                  const SizedBox(height: 12),
                 ],
               ),
             );
@@ -530,37 +629,50 @@ class _ChatListScreenState extends State<ChatListScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = widget.settings.darkTheme;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Telegram', style: TextStyle(fontWeight: FontWeight.w600)),
+        title: const Text('Telegram', style: TextStyle(fontWeight: FontWeight.w700)),
         actions: [
           IconButton(
+            tooltip: 'Оформление',
             icon: const Icon(Icons.palette_outlined),
             onPressed: _openSettingsSheet,
           ),
         ],
       ),
       drawer: Drawer(
+        backgroundColor: isDark ? const Color(0xFF17212B) : Colors.white,
         child: ListView(
           padding: EdgeInsets.zero,
           children: [
             UserAccountsDrawerHeader(
-              decoration: const BoxDecoration(color: Color(0xFF517DA2)),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [Color(0xFF54A9EB), Color(0xFF3E6586)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+              ),
               accountName: Text(
                 widget.nickname,
-                style: const TextStyle(fontWeight: FontWeight.bold),
+                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17),
               ),
-              accountEmail: const Text('В сети'),
+              accountEmail: const Text('Активен'),
               currentAccountPicture: CircleAvatar(
-                backgroundColor: const Color(0xFF3E6586),
+                backgroundColor: Colors.white.withValues(alpha: 0.22),
                 child: Text(
                   widget.nickname[0].toUpperCase(),
-                  style: const TextStyle(color: Colors.white, fontSize: 28),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 28,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ),
             ListTile(
-              leading: const Icon(Icons.edit),
+              leading: const Icon(Icons.person_outline),
               title: const Text('Сменить никнейм'),
               onTap: () {
                 Navigator.pushReplacement(
@@ -575,7 +687,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
               },
             ),
             ListTile(
-              leading: const Icon(Icons.add_comment),
+              leading: const Icon(Icons.add_comment_outlined),
               title: const Text('Создать комнату'),
               onTap: () {
                 Navigator.pop(context);
@@ -583,8 +695,8 @@ class _ChatListScreenState extends State<ChatListScreen> {
               },
             ),
             ListTile(
-              leading: const Icon(Icons.settings),
-              title: const Text('Настройки темы и шрифта'),
+              leading: const Icon(Icons.palette_outlined),
+              title: const Text('Тема, шрифт и фон'),
               onTap: () {
                 Navigator.pop(context);
                 _openSettingsSheet();
@@ -595,81 +707,130 @@ class _ChatListScreenState extends State<ChatListScreen> {
       ),
       body: ListView.separated(
         itemCount: _chats.length,
-        separatorBuilder: (_, __) => const Divider(height: 1, indent: 76),
+        separatorBuilder: (_, __) => Divider(
+          height: 1,
+          indent: 82,
+          color: isDark ? Colors.white10 : Colors.black12,
+        ),
         itemBuilder: (context, index) {
           final chat = _chats[index];
           final unread = (chat['unread'] ?? 0) as int;
           final pinned = chat['pinned'] == true;
+          final title = chat['name'].toString();
 
-          return ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-            leading: CircleAvatar(
-              radius: 26,
-              backgroundColor: chat['color'] as Color,
-              child: Text(
-                chat['name'].toString()[0].toUpperCase(),
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
+          return Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: () => _openChat(chat),
+              onLongPress: () => _togglePin(index),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 28,
+                      backgroundColor: chat['color'] as Color,
+                      child: Text(
+                        title[0].toUpperCase(),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 21,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  title,
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                chat['time'].toString(),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: unread > 0
+                                      ? const Color(0xFF54A9EB)
+                                      : Colors.grey,
+                                  fontWeight:
+                                      unread > 0 ? FontWeight.w600 : FontWeight.normal,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  chat['last'].toString(),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    color: isDark ? Colors.white60 : Colors.black54,
+                                  ),
+                                ),
+                              ),
+                              if (pinned) ...[
+                                const SizedBox(width: 6),
+                                const Icon(
+                                  Icons.push_pin_rounded,
+                                  size: 16,
+                                  color: Colors.grey,
+                                ),
+                              ],
+                              if (unread > 0) ...[
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 7,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF54A9EB),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Text(
+                                    unread.toString(),
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
-            title: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    chat['name'].toString(),
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                if (pinned)
-                  const Icon(Icons.push_pin, size: 15, color: Colors.grey),
-              ],
-            ),
-            subtitle: Text(
-              chat['last'].toString(),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            trailing: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  chat['time'].toString(),
-                  style: const TextStyle(color: Colors.grey, fontSize: 12),
-                ),
-                if (unread > 0) ...[
-                  const SizedBox(height: 4),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF54A9EB),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      unread.toString(),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-            onTap: () => _openChat(chat),
-            onLongPress: () => _togglePin(index),
           );
         },
       ),
       floatingActionButton: FloatingActionButton(
         backgroundColor: const Color(0xFF54A9EB),
-        child: const Icon(Icons.edit, color: Colors.white),
+        foregroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         onPressed: _openCreateRoomDialog,
+        child: const Icon(Icons.edit_rounded),
       ),
     );
   }
@@ -697,7 +858,7 @@ class ChatScreen extends StatefulWidget {
 
 class _ChatScreenState extends State<ChatScreen> {
   static const _serverUrl = 'ws://10.0.2.2:8080';
-  static const _quickEmojis = ['👍', '❤️', '😂', '🔥'];
+  static const _quickEmojis = ['👍', '❤️', '😂', '🔥', '😮', '👏'];
   static final _drafts = {};
 
   final _controller = TextEditingController();
@@ -717,6 +878,7 @@ class _ChatScreenState extends State<ChatScreen> {
   bool _isDisposed = false;
   bool _connected = false;
   bool _searching = false;
+  bool _showEmojiStrip = false;
   bool _showScrollDown = false;
   String _searchQuery = '';
   String? _typingUser;
@@ -914,7 +1076,7 @@ class _ChatScreenState extends State<ChatScreen> {
         _scrollController.animateTo(
           target,
           duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOut,
+          curve: Curves.easeOutCubic,
         );
       }
     });
@@ -932,6 +1094,20 @@ class _ChatScreenState extends State<ChatScreen> {
         'sender': widget.nickname,
       });
     }
+  }
+
+  void _insertEmoji(String emoji) {
+    final text = _controller.text;
+    final sel = _controller.selection;
+    if (!sel.isValid) {
+      _controller.text = '$text$emoji';
+      _controller.selection = TextSelection.collapsed(offset: _controller.text.length);
+    } else {
+      final next = text.replaceRange(sel.start, sel.end, emoji);
+      _controller.text = next;
+      _controller.selection = TextSelection.collapsed(offset: sel.start + emoji.length);
+    }
+    _onTextChanged(_controller.text);
   }
 
   void _submitInput() {
@@ -979,6 +1155,7 @@ class _ChatScreenState extends State<ChatScreen> {
     setState(() {
       _messages.add(msg);
       _replyTarget = null;
+      _showEmojiStrip = false;
     });
 
     widget.onLastMessage?.call('${widget.nickname}: $text', timeStr);
@@ -996,17 +1173,21 @@ class _ChatScreenState extends State<ChatScreen> {
 
     showModalBottomSheet(
       context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
       builder: (ctx) {
         return SafeArea(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
+                padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: _quickEmojis.map((emo) {
                     return InkWell(
+                      borderRadius: BorderRadius.circular(99),
                       onTap: () {
                         Navigator.pop(ctx);
                         _sendRaw({
@@ -1017,14 +1198,17 @@ class _ChatScreenState extends State<ChatScreen> {
                           'user': widget.nickname,
                         });
                       },
-                      child: Text(emo, style: const TextStyle(fontSize: 26)),
+                      child: Padding(
+                        padding: const EdgeInsets.all(6),
+                        child: Text(emo, style: const TextStyle(fontSize: 26)),
+                      ),
                     );
                   }).toList(),
                 ),
               ),
               const Divider(height: 1),
               ListTile(
-                leading: const Icon(Icons.reply),
+                leading: const Icon(Icons.reply_rounded),
                 title: const Text('Ответить'),
                 onTap: () {
                   Navigator.pop(ctx);
@@ -1035,8 +1219,8 @@ class _ChatScreenState extends State<ChatScreen> {
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.copy),
-                title: const Text('Копировать'),
+                leading: const Icon(Icons.copy_rounded),
+                title: const Text('Копировать текст'),
                 onTap: () {
                   Clipboard.setData(ClipboardData(text: text));
                   Navigator.pop(ctx);
@@ -1044,7 +1228,7 @@ class _ChatScreenState extends State<ChatScreen> {
               ),
               if (isMe)
                 ListTile(
-                  leading: const Icon(Icons.edit),
+                  leading: const Icon(Icons.edit_rounded),
                   title: const Text('Редактировать'),
                   onTap: () {
                     Navigator.pop(ctx);
@@ -1056,8 +1240,8 @@ class _ChatScreenState extends State<ChatScreen> {
                   },
                 ),
               ListTile(
-                leading: const Icon(Icons.delete_outline, color: Colors.red),
-                title: const Text('Удалить', style: TextStyle(color: Colors.red)),
+                leading: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent),
+                title: const Text('Удалить', style: TextStyle(color: Colors.redAccent)),
                 onTap: () {
                   Navigator.pop(ctx);
                   setState(() {
@@ -1095,6 +1279,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = widget.settings.darkTheme;
     final visibleMessages = _searchQuery.isEmpty
         ? _messages
         : _messages
@@ -1127,11 +1312,14 @@ class _ChatScreenState extends State<ChatScreen> {
             : Row(
                 children: [
                   CircleAvatar(
-                    radius: 18,
+                    radius: 19,
                     backgroundColor: const Color(0xFF3E6586),
                     child: Text(
                       widget.chatTitle[0].toUpperCase(),
-                      style: const TextStyle(color: Colors.white),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -1141,13 +1329,38 @@ class _ChatScreenState extends State<ChatScreen> {
                       children: [
                         Text(
                           widget.chatTitle,
-                          style: const TextStyle(fontSize: 16),
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
                           overflow: TextOverflow.ellipsis,
                         ),
-                        Text(
-                          statusText,
-                          style: const TextStyle(fontSize: 12, color: Colors.white70),
-                          overflow: TextOverflow.ellipsis,
+                        Row(
+                          children: [
+                            Container(
+                              width: 7,
+                              height: 7,
+                              margin: const EdgeInsets.only(right: 5),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: _typingUser != null
+                                    ? const Color(0xFF80E27E)
+                                    : (_connected
+                                        ? const Color(0xFF80E27E)
+                                        : Colors.amber),
+                              ),
+                            ),
+                            Expanded(
+                              child: Text(
+                                statusText,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.white70,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
@@ -1156,7 +1369,7 @@ class _ChatScreenState extends State<ChatScreen> {
               ),
         actions: [
           IconButton(
-            icon: Icon(_searching ? Icons.close : Icons.search),
+            icon: Icon(_searching ? Icons.close_rounded : Icons.search_rounded),
             onPressed: () {
               setState(() {
                 _searching = !_searching;
@@ -1176,7 +1389,7 @@ class _ChatScreenState extends State<ChatScreen> {
               Expanded(
                 child: ListView.builder(
                   controller: _scrollController,
-                  padding: const EdgeInsets.all(10),
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 14),
                   itemCount: visibleMessages.length,
                   itemBuilder: (context, index) {
                     final m = visibleMessages[index];
@@ -1187,12 +1400,8 @@ class _ChatScreenState extends State<ChatScreen> {
                     final isEdited = m['edited'] == true;
 
                     final bubbleColor = isMe
-                        ? (widget.settings.darkTheme
-                            ? const Color(0xFF2B5278)
-                            : const Color(0xFFEFFEDD))
-                        : (widget.settings.darkTheme
-                            ? const Color(0xFF182533)
-                            : Colors.white);
+                        ? (isDark ? const Color(0xFF2B5278) : const Color(0xFFEFFEDD))
+                        : (isDark ? const Color(0xFF182533) : Colors.white);
 
                     return GestureDetector(
                       onLongPress: () => _showMessageActions(m),
@@ -1200,23 +1409,24 @@ class _ChatScreenState extends State<ChatScreen> {
                         alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
                         child: Container(
                           margin: const EdgeInsets.symmetric(vertical: 3),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
-                          ),
+                          padding: const EdgeInsets.fromLTRB(13, 9, 13, 8),
                           constraints: BoxConstraints(
                             maxWidth: MediaQuery.of(context).size.width * 0.78,
                           ),
                           decoration: BoxDecoration(
                             color: bubbleColor,
                             borderRadius: BorderRadius.only(
-                              topLeft: const Radius.circular(14),
-                              topRight: const Radius.circular(14),
-                              bottomLeft: Radius.circular(isMe ? 14 : 2),
-                              bottomRight: Radius.circular(isMe ? 2 : 14),
+                              topLeft: const Radius.circular(16),
+                              topRight: const Radius.circular(16),
+                              bottomLeft: Radius.circular(isMe ? 16 : 4),
+                              bottomRight: Radius.circular(isMe ? 4 : 16),
                             ),
-                            boxShadow: const [
-                              BoxShadow(color: Colors.black12, blurRadius: 1),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.08),
+                                blurRadius: 4,
+                                offset: const Offset(0, 1),
+                              ),
                             ],
                           ),
                           child: Column(
@@ -1225,23 +1435,32 @@ class _ChatScreenState extends State<ChatScreen> {
                             children: [
                               if (!isMe)
                                 Padding(
-                                  padding: const EdgeInsets.only(bottom: 2),
+                                  padding: const EdgeInsets.only(bottom: 3),
                                   child: Text(
                                     senderName,
                                     style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.bold,
-                                      color: Color(0xFF54A9EB),
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFF4A90E2),
                                     ),
                                   ),
                                 ),
                               if (reply is Map)
                                 Container(
                                   margin: const EdgeInsets.only(bottom: 6),
-                                  padding: const EdgeInsets.all(6),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 9,
+                                    vertical: 6,
+                                  ),
                                   decoration: BoxDecoration(
-                                    color: Colors.black12,
-                                    borderRadius: BorderRadius.circular(8),
+                                    color: Colors.black.withValues(alpha: 0.07),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: const Border(
+                                      left: BorderSide(
+                                        color: Color(0xFF54A9EB),
+                                        width: 3,
+                                      ),
+                                    ),
                                   ),
                                   child: Text(
                                     '${reply['sender'] ?? ''}: ${reply['text'] ?? ''}',
@@ -1257,36 +1476,65 @@ class _ChatScreenState extends State<ChatScreen> {
                                 children: [
                                   Text(
                                     (m['text'] ?? '').toString(),
-                                    style: TextStyle(fontSize: widget.settings.fontSize),
-                                  ),
-                                  Text(
-                                    '${isEdited ? 'изм. ' : ''}${m['time'] ?? ''}',
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      color: Colors.grey,
+                                    style: TextStyle(
+                                      fontSize: widget.settings.fontSize,
+                                      height: 1.32,
                                     ),
+                                  ),
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        '${isEdited ? 'изм. ' : ''}${m['time'] ?? ''}',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: isMe
+                                              ? (isDark
+                                                  ? Colors.white60
+                                                  : const Color(0xFF5FA65A))
+                                              : Colors.grey,
+                                        ),
+                                      ),
+                                      if (isMe) ...[
+                                        const SizedBox(width: 3),
+                                        Icon(
+                                          Icons.done_all_rounded,
+                                          size: 14,
+                                          color: isDark
+                                              ? const Color(0xFF7BC8F6)
+                                              : const Color(0xFF5FA65A),
+                                        ),
+                                      ],
+                                    ],
                                   ),
                                 ],
                               ),
                               if (reactions is Map && reactions.isNotEmpty)
                                 Padding(
-                                  padding: const EdgeInsets.only(top: 4),
+                                  padding: const EdgeInsets.only(top: 6),
                                   child: Wrap(
-                                    spacing: 4,
+                                    spacing: 5,
+                                    runSpacing: 4,
                                     children: reactions.entries.map((e) {
-                                      final cnt = e.value is List ? (e.value as List).length : 1;
+                                      final cnt = e.value is List
+                                          ? (e.value as List).length
+                                          : 1;
                                       return Container(
                                         padding: const EdgeInsets.symmetric(
-                                          horizontal: 6,
+                                          horizontal: 8,
                                           vertical: 2,
                                         ),
                                         decoration: BoxDecoration(
-                                          color: Colors.black12,
-                                          borderRadius: BorderRadius.circular(10),
+                                          color: const Color(0xFF54A9EB)
+                                              .withValues(alpha: 0.16),
+                                          borderRadius: BorderRadius.circular(12),
                                         ),
                                         child: Text(
                                           '${e.key} $cnt',
-                                          style: const TextStyle(fontSize: 12),
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                          ),
                                         ),
                                       );
                                     }).toList(),
@@ -1302,18 +1550,16 @@ class _ChatScreenState extends State<ChatScreen> {
               ),
               if (_replyTarget != null || _editingId != null)
                 Container(
-                  color: widget.settings.darkTheme
-                      ? const Color(0xFF1F2C3A)
-                      : Colors.grey.shade100,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  color: isDark ? const Color(0xFF1F2C3A) : const Color(0xFFF4F7FA),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                   child: Row(
                     children: [
                       Icon(
-                        _editingId != null ? Icons.edit : Icons.reply,
+                        _editingId != null ? Icons.edit_rounded : Icons.reply_rounded,
                         size: 18,
-                        color: const Color(0xFF517DA2),
+                        color: const Color(0xFF54A9EB),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: Text(
                           _editingId != null
@@ -1325,7 +1571,7 @@ class _ChatScreenState extends State<ChatScreen> {
                         ),
                       ),
                       IconButton(
-                        icon: const Icon(Icons.close, size: 18),
+                        icon: const Icon(Icons.close_rounded, size: 18),
                         onPressed: () {
                           setState(() {
                             _replyTarget = null;
@@ -1337,44 +1583,94 @@ class _ChatScreenState extends State<ChatScreen> {
                     ],
                   ),
                 ),
-              Container(
-                color: widget.settings.darkTheme
-                    ? const Color(0xFF17212B)
-                    : Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _controller,
-                        onChanged: _onTextChanged,
-                        decoration: const InputDecoration(
-                          hintText: 'Сообщение',
-                          border: InputBorder.none,
+              if (_showEmojiStrip)
+                Container(
+                  color: isDark ? const Color(0xFF1C2733) : const Color(0xFFF7F9FB),
+                  padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    children: _quickEmojis.map((emo) {
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: () => _insertEmoji(emo),
+                        child: Padding(
+                          padding: const EdgeInsets.all(6),
+                          child: Text(emo, style: const TextStyle(fontSize: 24)),
                         ),
-                        onSubmitted: (_) => _submitInput(),
+                      );
+                    }).toList(),
+                  ),
+                ),
+              SafeArea(
+                top: false,
+                child: Container(
+                  color: isDark ? const Color(0xFF17212B) : Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  child: Row(
+                    children: [
+                      IconButton(
+                        icon: Icon(
+                          _showEmojiStrip
+                              ? Icons.keyboard_rounded
+                              : Icons.emoji_emotions_outlined,
+                          color: Colors.grey,
+                        ),
+                        onPressed: () {
+                          setState(() => _showEmojiStrip = !_showEmojiStrip);
+                        },
                       ),
-                    ),
-                    IconButton(
-                      icon: Icon(
-                        _editingId != null ? Icons.check : Icons.send,
-                        color: const Color(0xFF54A9EB),
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? const Color(0xFF242F3D)
+                                : const Color(0xFFF1F4F8),
+                            borderRadius: BorderRadius.circular(22),
+                          ),
+                          child: TextField(
+                            controller: _controller,
+                            onChanged: _onTextChanged,
+                            minLines: 1,
+                            maxLines: 4,
+                            decoration: const InputDecoration(
+                              hintText: 'Сообщение',
+                              border: InputBorder.none,
+                            ),
+                            onSubmitted: (_) => _submitInput(),
+                          ),
+                        ),
                       ),
-                      onPressed: _submitInput,
-                    ),
-                  ],
+                      const SizedBox(width: 6),
+                      CircleAvatar(
+                        radius: 21,
+                        backgroundColor: const Color(0xFF54A9EB),
+                        child: IconButton(
+                          icon: Icon(
+                            _editingId != null
+                                ? Icons.check_rounded
+                                : Icons.send_rounded,
+                            color: Colors.white,
+                            size: 20,
+                          ),
+                          onPressed: _submitInput,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],
           ),
           if (_showScrollDown)
             Positioned(
-              right: 14,
-              bottom: 70,
+              right: 16,
+              bottom: 76,
               child: FloatingActionButton.small(
                 backgroundColor: const Color(0xFF517DA2),
+                foregroundColor: Colors.white,
                 onPressed: () => _scrollToBottom(),
-                child: const Icon(Icons.arrow_downward, color: Colors.white),
+                child: const Icon(Icons.keyboard_arrow_down_rounded),
               ),
             ),
         ],
