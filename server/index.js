@@ -1,25 +1,90 @@
+const fs = require('fs');
+const path = require('path');
 const WebSocket = require('ws');
 
-const wss = new WebSocket.Server({ port: process.env.PORT || 8080 });
+const PORT = process.env.PORT || 8080;
+const DATA_DIR = path.join(__dirname, 'data');
+const STORE_FILE = path.join(DATA_DIR, 'store.json');
+const MAX_HISTORY = 100;
 
-// Хранилище истории по комнатам: { [roomId]: [msg, ...] }
-const historyByRoom = {
-  favorites: [],
-  general: [],
-  random: [],
+if (!fs.existsSync(DATA_DIR)) {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+}
+
+let store = {
+  rooms: [
+    { id: 'favorites', name: 'Избранное' },
+    { id: 'general', name: 'Общий чат' },
+    { id: 'random', name: 'Флудилка' },
+  ],
+  messagesByRoom: {
+    favorites: [],
+    general: [],
+    random: [],
+  },
 };
 
-const MAX_HISTORY = 50;
-
-function getRoomHistory(roomId) {
-  if (!historyByRoom[roomId]) {
-    historyByRoom[roomId] = [];
-  }
-  return historyByRoom[roomId];
+if (fs.existsSync(STORE_FILE)) {
+  try {
+    const raw = fs.readFileSync(STORE_FILE, 'utf8');
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object') {
+      store = {
+        rooms: Array.isArray(parsed.rooms) ? parsed.rooms : store.rooms,
+        messagesByRoom:
+          parsed.messagesByRoom && typeof parsed.messagesByRoom === 'object'
+            ? parsed.messagesByRoom
+            : store.messagesByRoom,
+      };
+    }
+  } catch (_) {}
 }
+
+function saveStore() {
+  try {
+    fs.writeFileSync(STORE_FILE, JSON.stringify(store, null, 2), 'utf8');
+  } catch (_) {}
+}
+
+function getRoomMessages(roomId) {
+  if (!Array.isArray(store.messagesByRoom[roomId])) {
+    store.messagesByRoom[roomId] = [];
+  }
+  return store.messagesByRoom[roomId];
+}
+
+function broadcastToRoom(roomId, payloadObj, excludeWs = null) {
+  const str = JSON.stringify(payloadObj);
+  wss.clients.forEach((client) => {
+    if (
+      client !== excludeWs &&
+      client.readyState === WebSocket.OPEN &&
+      client.room === roomId
+    ) {
+      client.send(str);
+    }
+  });
+}
+
+function broadcastAll(payloadObj) {
+  const str = JSON.stringify(payloadObj);
+  wss.clients.forEach((client) => {
+    if (client.readyState === WebSocket.OPEN) {
+      client.send(str);
+    }
+  });
+}
+
+const wss = new WebSocket.Server({ port: PORT });
 
 wss.on('connection', (ws) => {
   ws.room = null;
+  ws.nickname = 'Гость';
+  ws.isAlive = true;
+
+  ws.on('pong', () => {
+    ws.isAlive = true;
+  });
 
   ws.on('message', (raw) => {
     let payload;
@@ -28,15 +93,35 @@ wss.on('connection', (ws) => {
     } catch (_) {
       return;
     }
+    if (!payload || typeof payload !== 'object') return;
+
+    if (payload.type === 'ping') {
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'pong' }));
+      }
+      return;
+    }
 
     if (payload.type === 'join' && typeof payload.room === 'string') {
       const roomId = payload.room.trim();
       if (!roomId) return;
 
       ws.room = roomId;
-      const history = getRoomHistory(roomId);
+      if (typeof payload.nickname === 'string' && payload.nickname.trim()) {
+        ws.nickname = payload.nickname.trim();
+      }
 
-      // Отправляем историю только вошедшему клиенту
+      if (!store.rooms.some((r) => r.id === roomId)) {
+        store.rooms.push({
+          id: roomId,
+          name: typeof payload.roomName === 'string' && payload.roomName.trim()
+            ? payload.roomName.trim()
+            : roomId,
+        });
+        saveStore();
+      }
+
+      const history = getRoomMessages(roomId);
       ws.send(
         JSON.stringify({
           type: 'history',
@@ -47,58 +132,159 @@ wss.on('connection', (ws) => {
       return;
     }
 
+    if (payload.type === 'create_room' && typeof payload.room === 'string') {
+      const roomId = payload.room.trim();
+      const name = typeof payload.name === 'string' && payload.name.trim()
+        ? payload.name.trim()
+        : roomId;
+      if (!roomId) return;
+
+      if (!store.rooms.some((r) => r.id === roomId)) {
+        store.rooms.push({ id: roomId, name });
+        getRoomMessages(roomId);
+        saveStore();
+      }
+      broadcastAll({ type: 'room_created', room: { id: roomId, name } });
+      return;
+    }
+
     if (payload.type === 'typing') {
       const targetRoom = payload.room || ws.room;
       if (!targetRoom) return;
-
-      const typingPacket = JSON.stringify({
-        type: 'typing',
-        room: targetRoom,
-        sender: payload.sender || 'Кто-то',
-      });
-
-      wss.clients.forEach((client) => {
-        if (
-          client !== ws &&
-          client.readyState === WebSocket.OPEN &&
-          client.room === targetRoom
-        ) {
-          client.send(typingPacket);
-        }
-      });
+      broadcastToRoom(
+        targetRoom,
+        {
+          type: 'typing',
+          room: targetRoom,
+          sender: payload.sender || ws.nickname,
+        },
+        ws
+      );
       return;
     }
 
     if (payload.type === 'message') {
       const targetRoom = (payload.room || ws.room || '').trim();
-      if (!targetRoom) return;
+      const text = typeof payload.text === 'string' ? payload.text.trim() : '';
+      if (!targetRoom || !text) return;
 
-      const outgoingMessage = {
+      const msg = {
+        id:
+          typeof payload.id === 'string' && payload.id.trim()
+            ? payload.id.trim()
+            : `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         type: 'message',
         room: targetRoom,
-        sender: payload.sender || 'Аноним',
-        text: payload.text || '',
+        sender: payload.sender || ws.nickname || 'Аноним',
+        text,
         time: payload.time || '',
+        replyTo: payload.replyTo || null,
+        reactions: {},
+        edited: false,
       };
 
-      const history = getRoomHistory(targetRoom);
-      history.push(outgoingMessage);
+      const history = getRoomMessages(targetRoom);
+      history.push(msg);
       if (history.length > MAX_HISTORY) {
         history.shift();
       }
+      saveStore();
 
-      const serialized = JSON.stringify(outgoingMessage);
+      broadcastToRoom(targetRoom, msg);
+      return;
+    }
 
-      wss.clients.forEach((client) => {
-        if (
-          client.readyState === WebSocket.OPEN &&
-          client.room === targetRoom
-        ) {
-          client.send(serialized);
+    if (payload.type === 'edit') {
+      const targetRoom = (payload.room || ws.room || '').trim();
+      const msgId = payload.id;
+      const newText = typeof payload.text === 'string' ? payload.text.trim() : '';
+      if (!targetRoom || !msgId || !newText) return;
+
+      const history = getRoomMessages(targetRoom);
+      const target = history.find((m) => m.id === msgId);
+      if (target) {
+        target.text = newText;
+        target.edited = true;
+        saveStore();
+      }
+
+      broadcastToRoom(targetRoom, {
+        type: 'edit',
+        room: targetRoom,
+        id: msgId,
+        text: newText,
+      });
+      return;
+    }
+
+    if (payload.type === 'delete') {
+      const targetRoom = (payload.room || ws.room || '').trim();
+      const msgId = payload.id;
+      if (!targetRoom || !msgId) return;
+
+      const history = getRoomMessages(targetRoom);
+      store.messagesByRoom[targetRoom] = history.filter((m) => m.id !== msgId);
+      saveStore();
+
+      broadcastToRoom(targetRoom, {
+        type: 'delete',
+        room: targetRoom,
+        id: msgId,
+      });
+      return;
+    }
+
+    if (payload.type === 'reaction') {
+      const targetRoom = (payload.room || ws.room || '').trim();
+      const msgId = payload.id;
+      const emoji = payload.emoji;
+      const user = payload.user || ws.nickname || 'Аноним';
+      if (!targetRoom || !msgId || !emoji) return;
+
+      const history = getRoomMessages(targetRoom);
+      const target = history.find((m) => m.id === msgId);
+      let updatedReactions = {};
+
+      if (target) {
+        if (!target.reactions || typeof target.reactions !== 'object') {
+          target.reactions = {};
         }
+        const currentList = Array.isArray(target.reactions[emoji])
+          ? target.reactions[emoji]
+          : [];
+        if (currentList.includes(user)) {
+          target.reactions[emoji] = currentList.filter((u) => u !== user);
+          if (target.reactions[emoji].length === 0) {
+            delete target.reactions[emoji];
+          }
+        } else {
+          target.reactions[emoji] = [...currentList, user];
+        }
+        updatedReactions = target.reactions;
+        saveStore();
+      }
+
+      broadcastToRoom(targetRoom, {
+        type: 'reaction',
+        room: targetRoom,
+        id: msgId,
+        reactions: updatedReactions,
       });
     }
   });
 });
 
-console.log('WebSocket сервер с комнатами, историей и статусом печати запущен');
+// Проверка живых соединений каждые 25 секунд
+const interval = setInterval(() => {
+  wss.clients.forEach((ws) => {
+    if (ws.isAlive === false) {
+      return ws.terminate();
+    }
+    ws.isAlive = false;
+    ws.ping();
+  });
+}, 25000);
+
+wss.on('close', () => clearInterval(interval));
+
+console.log(`WebSocket сервер запущен на порту ${PORT}`);
