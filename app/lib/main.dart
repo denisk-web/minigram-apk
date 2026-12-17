@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
@@ -104,36 +105,117 @@ class _NicknameScreenState extends State<NicknameScreen> {
   }
 }
 
-class ChatListScreen extends StatelessWidget {
+class ChatListScreen extends StatefulWidget {
   final String nickname;
   const ChatListScreen({super.key, required this.nickname});
 
   @override
-  Widget build(BuildContext context) {
-    final chats = [
-      {
-        'room': 'favorites',
-        'name': 'Избранное',
-        'last': 'Заметки и ссылки',
-        'time': '14:20',
-        'color': Colors.blue,
-      },
-      {
-        'room': 'general',
-        'name': 'Общий чат',
-        'last': 'Комната для всех участников',
-        'time': '14:15',
-        'color': Colors.teal,
-      },
-      {
-        'room': 'random',
-        'name': 'Флудилка',
-        'last': 'Отдельная комната №3',
-        'time': '14:05',
-        'color': Colors.deepOrange,
-      },
-    ];
+  State<ChatListScreen> createState() => _ChatListScreenState();
+}
 
+class _ChatListScreenState extends State<ChatListScreen> {
+  final List> _chats = [
+    {
+      'room': 'favorites',
+      'name': 'Избранное',
+      'last': 'Заметки и ссылки',
+      'time': '14:20',
+      'color': Colors.blue,
+    },
+    {
+      'room': 'general',
+      'name': 'Общий чат',
+      'last': 'Комната для всех участников',
+      'time': '14:15',
+      'color': Colors.teal,
+    },
+    {
+      'room': 'random',
+      'name': 'Флудилка',
+      'last': 'Отдельная комната №3',
+      'time': '14:05',
+      'color': Colors.deepOrange,
+    },
+  ];
+
+  static const List<Color> _avatarColors = [
+    Colors.purple,
+    Colors.indigo,
+    Colors.green,
+    Colors.brown,
+    Colors.pink,
+  ];
+
+  void _openCreateRoomDialog() {
+    final titleController = TextEditingController();
+    final roomController = TextEditingController();
+
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        return AlertDialog(
+          title: const Text('Новая комната'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: titleController,
+                decoration: const InputDecoration(
+                  labelText: 'Название чата',
+                  hintText: 'Например, Друзья',
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: roomController,
+                decoration: const InputDecoration(
+                  labelText: 'Код комнаты (общий для всех)',
+                  hintText: 'Например, friends-2026',
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Отмена'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                final title = titleController.text.trim();
+                final rawRoom = roomController.text.trim();
+                final roomId = rawRoom.isNotEmpty
+                    ? rawRoom
+                    : title.toLowerCase().replaceAll(RegExp(r'\s+'), '-');
+
+                if (title.isEmpty || roomId.isEmpty) return;
+
+                final now = TimeOfDay.now();
+                final timeStr =
+                    '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+
+                setState(() {
+                  _chats.insert(0, {
+                    'room': roomId,
+                    'name': title,
+                    'last': 'Комната #$roomId',
+                    'time': timeStr,
+                    'color': _avatarColors[_chats.length % _avatarColors.length],
+                  });
+                });
+
+                Navigator.pop(ctx);
+              },
+              child: const Text('Создать'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text(
@@ -151,14 +233,14 @@ class ChatListScreen extends StatelessWidget {
             UserAccountsDrawerHeader(
               decoration: const BoxDecoration(color: Color(0xFF517DA2)),
               accountName: Text(
-                nickname,
+                widget.nickname,
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
               accountEmail: const Text('В сети'),
               currentAccountPicture: CircleAvatar(
                 backgroundColor: const Color(0xFF3E6586),
                 child: Text(
-                  nickname[0].toUpperCase(),
+                  widget.nickname[0].toUpperCase(),
                   style: const TextStyle(color: Colors.white, fontSize: 28),
                 ),
               ),
@@ -173,17 +255,24 @@ class ChatListScreen extends StatelessWidget {
                 );
               },
             ),
-            const ListTile(leading: Icon(Icons.group), title: Text('Создать группу')),
+            ListTile(
+              leading: const Icon(Icons.add_comment),
+              title: const Text('Создать комнату'),
+              onTap: () {
+                Navigator.pop(context);
+                _openCreateRoomDialog();
+              },
+            ),
             const ListTile(leading: Icon(Icons.bookmark_border), title: Text('Избранное')),
             const ListTile(leading: Icon(Icons.settings), title: Text('Настройки')),
           ],
         ),
       ),
       body: ListView.separated(
-        itemCount: chats.length,
+        itemCount: _chats.length,
         separatorBuilder: (_, __) => const Divider(height: 1, indent: 76),
         itemBuilder: (context, index) {
-          final chat = chats[index];
+          final chat = _chats[index];
           return ListTile(
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 14,
@@ -193,7 +282,7 @@ class ChatListScreen extends StatelessWidget {
               radius: 26,
               backgroundColor: chat['color'] as Color,
               child: Text(
-                (chat['name'] as String)[0],
+                (chat['name'] as String)[0].toUpperCase(),
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 20,
@@ -220,7 +309,7 @@ class ChatListScreen extends StatelessWidget {
                 builder: (_) => ChatScreen(
                   roomId: chat['room'] as String,
                   chatTitle: chat['name'] as String,
-                  nickname: nickname,
+                  nickname: widget.nickname,
                 ),
               ),
             ),
@@ -230,7 +319,7 @@ class ChatListScreen extends StatelessWidget {
       floatingActionButton: FloatingActionButton(
         backgroundColor: const Color(0xFF54A9EB),
         child: const Icon(Icons.edit, color: Colors.white),
-        onPressed: () {},
+        onPressed: _openCreateRoomDialog,
       ),
     );
   }
@@ -256,39 +345,134 @@ class _ChatScreenState extends State<ChatScreen> {
   final _controller = TextEditingController();
   final _messages = [];
 
-  // Укажите адрес вашего сервера (например, ws://192.168.1.50:8080 или wss://...)
-  late final WebSocketChannel _channel;
+  // Замените на адрес вашего сервера (ws://IP:8080 или wss://ваш-домен)
+  static const String _serverUrl = 'ws://10.0.2.2:8080';
+
+  WebSocketChannel? _channel;
+  StreamSubscription? _sub;
+  Timer? _reconnectTimer;
+  Timer? _typingClearTimer;
+  DateTime _lastTypingSent = DateTime.fromMillisecondsSinceEpoch(0);
+  bool _isDisposed = false;
+  bool _connected = false;
+  String? _typingUser;
 
   @override
   void initState() {
     super.initState();
-    _channel = WebSocketChannel.connect(Uri.parse('ws://10.0.2.2:8080'));
+    _connect();
+  }
 
-    _channel.sink.add(
-      jsonEncode({
-        'type': 'join',
-        'room': widget.roomId,
-      }),
-    );
+  void _connect() {
+    if (_isDisposed) return;
 
-    _channel.stream.listen(
-      (data) {
-        final decoded = jsonDecode(data as String);
-        if (decoded is Map &&
-            decoded['type'] == 'message' &&
-            decoded['room'] == widget.roomId) {
-          setState(() {
-            _messages.add(decoded);
-          });
-        }
-      },
-      onError: (_) {},
-    );
+    _sub?.cancel();
+    try {
+      _channel?.sink.close();
+    } catch (_) {}
+
+    try {
+      final channel = WebSocketChannel.connect(Uri.parse(_serverUrl));
+      _channel = channel;
+
+      channel.sink.add(
+        jsonEncode({
+          'type': 'join',
+          'room': widget.roomId,
+        }),
+      );
+
+      setState(() {
+        _connected = true;
+      });
+
+      _sub = channel.stream.listen(
+        (data) {
+          if (_isDisposed) return;
+          dynamic decoded;
+          try {
+            decoded = jsonDecode(data as String);
+          } catch (_) {
+            return;
+          }
+          if (decoded is! Map) return;
+
+          if (decoded['type'] == 'history' && decoded['room'] == widget.roomId) {
+            final items = decoded['messages'];
+            if (items is List) {
+              setState(() {
+                _messages
+                  ..clear()
+                  ..addAll(items);
+              });
+            }
+            return;
+          }
+
+          if (decoded['type'] == 'message' && decoded['room'] == widget.roomId) {
+            setState(() {
+              _typingUser = null;
+              _messages.add(decoded);
+            });
+            return;
+          }
+
+          if (decoded['type'] == 'typing' && decoded['room'] == widget.roomId) {
+            final who = (decoded['sender'] ?? '').toString();
+            if (who.isNotEmpty && who != widget.nickname) {
+              setState(() {
+                _typingUser = who;
+              });
+              _typingClearTimer?.cancel();
+              _typingClearTimer = Timer(const Duration(seconds: 2), () {
+                if (!_isDisposed && mounted) {
+                  setState(() {
+                    _typingUser = null;
+                  });
+                }
+              });
+            }
+          }
+        },
+        onDone: _scheduleReconnect,
+        onError: (_) => _scheduleReconnect(),
+      );
+    } catch (_) {
+      _scheduleReconnect();
+    }
+  }
+
+  void _scheduleReconnect() {
+    if (_isDisposed) return;
+    if (_connected) {
+      setState(() {
+        _connected = false;
+      });
+    }
+    _reconnectTimer?.cancel();
+    _reconnectTimer = Timer(const Duration(seconds: 2), _connect);
+  }
+
+  void _onTextChanged(String _) {
+    if (!_connected || _channel == null) return;
+    final now = DateTime.now();
+    if (now.difference(_lastTypingSent).inMilliseconds > 1200) {
+      _lastTypingSent = now;
+      try {
+        _channel!.sink.add(
+          jsonEncode({
+            'type': 'typing',
+            'room': widget.roomId,
+            'sender': widget.nickname,
+          }),
+        );
+      } catch (_) {}
+    }
   }
 
   void _sendMessage() {
     final text = _controller.text.trim();
-    if (text.isEmpty) return;
+    if (text.isEmpty || _channel == null) return;
 
     final now = TimeOfDay.now();
     final timeStr =
@@ -301,19 +485,34 @@ class _ChatScreenState extends State<ChatScreen> {
       'text': text,
       'time': timeStr,
     };
-    _channel.sink.add(jsonEncode(msg));
-    _controller.clear();
+
+    try {
+      _channel!.sink.add(jsonEncode(msg));
+      _controller.clear();
+    } catch (_) {
+      _scheduleReconnect();
+    }
   }
 
   @override
   void dispose() {
-    _channel.sink.close();
+    _isDisposed = true;
+    _reconnectTimer?.cancel();
+    _typingClearTimer?.cancel();
+    _sub?.cancel();
+    try {
+      _channel?.sink.close();
+    } catch (_) {}
     _controller.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final statusText = _typingUser != null
+        ? '$_typingUser печатает...'
+        : (_connected ? '${widget.nickname} • #${widget.roomId}' : 'Переподключение...');
+
     return Scaffold(
       backgroundColor: const Color(0xFFD7E4EE),
       appBar: AppBar(
@@ -324,20 +523,27 @@ class _ChatScreenState extends State<ChatScreen> {
               radius: 18,
               backgroundColor: const Color(0xFF3E6586),
               child: Text(
-                widget.chatTitle[0],
+                widget.chatTitle[0].toUpperCase(),
                 style: const TextStyle(color: Colors.white),
               ),
             ),
             const SizedBox(width: 10),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(widget.chatTitle, style: const TextStyle(fontSize: 16)),
-                Text(
-                  '${widget.nickname} • #${widget.roomId}',
-                  style: const TextStyle(fontSize: 12, color: Colors.white70),
-                ),
-              ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    widget.chatTitle,
+                    style: const TextStyle(fontSize: 16),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  Text(
+                    statusText,
+                    style: const TextStyle(fontSize: 12, color: Colors.white70),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -434,6 +640,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 Expanded(
                   child: TextField(
                     controller: _controller,
+                    onChanged: _onTextChanged,
                     decoration: const InputDecoration(
                       hintText: 'Сообщение',
                       border: InputBorder.none,
