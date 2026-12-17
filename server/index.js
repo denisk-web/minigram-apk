@@ -2,6 +2,22 @@ const WebSocket = require('ws');
 
 const wss = new WebSocket.Server({ port: process.env.PORT || 8080 });
 
+// Хранилище истории по комнатам: { [roomId]: [msg, ...] }
+const historyByRoom = {
+  favorites: [],
+  general: [],
+  random: [],
+};
+
+const MAX_HISTORY = 50;
+
+function getRoomHistory(roomId) {
+  if (!historyByRoom[roomId]) {
+    historyByRoom[roomId] = [];
+  }
+  return historyByRoom[roomId];
+}
+
 wss.on('connection', (ws) => {
   ws.room = null;
 
@@ -14,32 +30,75 @@ wss.on('connection', (ws) => {
     }
 
     if (payload.type === 'join' && typeof payload.room === 'string') {
-      ws.room = payload.room;
+      const roomId = payload.room.trim();
+      if (!roomId) return;
+
+      ws.room = roomId;
+      const history = getRoomHistory(roomId);
+
+      // Отправляем историю только вошедшему клиенту
+      ws.send(
+        JSON.stringify({
+          type: 'history',
+          room: roomId,
+          messages: history,
+        })
+      );
+      return;
+    }
+
+    if (payload.type === 'typing') {
+      const targetRoom = payload.room || ws.room;
+      if (!targetRoom) return;
+
+      const typingPacket = JSON.stringify({
+        type: 'typing',
+        room: targetRoom,
+        sender: payload.sender || 'Кто-то',
+      });
+
+      wss.clients.forEach((client) => {
+        if (
+          client !== ws &&
+          client.readyState === WebSocket.OPEN &&
+          client.room === targetRoom
+        ) {
+          client.send(typingPacket);
+        }
+      });
       return;
     }
 
     if (payload.type === 'message') {
-      const targetRoom = payload.room || ws.room;
+      const targetRoom = (payload.room || ws.room || '').trim();
       if (!targetRoom) return;
 
-      const outgoing = JSON.stringify({
+      const outgoingMessage = {
         type: 'message',
         room: targetRoom,
         sender: payload.sender || 'Аноним',
         text: payload.text || '',
         time: payload.time || '',
-      });
+      };
+
+      const history = getRoomHistory(targetRoom);
+      history.push(outgoingMessage);
+      if (history.length > MAX_HISTORY) {
+        history.shift();
+      }
+
+      const serialized = JSON.stringify(outgoingMessage);
 
       wss.clients.forEach((client) => {
         if (
           client.readyState === WebSocket.OPEN &&
           client.room === targetRoom
         ) {
-          client.send(outgoing);
+          client.send(serialized);
         }
       });
     }
   });
 });
 
-console.log('WebSocket сервер с поддержкой комнат запущен');
+console.log('WebSocket сервер с комнатами, историей и статусом печати запущен');
