@@ -143,7 +143,7 @@ class ChatScreen extends StatefulWidget {
 
 class _ChatScreenState extends State<ChatScreen> {
   final _controller = TextEditingController();
-  final List> _messages = [];
+  final _messages = [];
 
   late final WebSocketChannel _channel;
   final String _myName = 'Я';
